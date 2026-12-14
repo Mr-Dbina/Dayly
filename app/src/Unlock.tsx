@@ -1,40 +1,35 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { Button, Field, Heading, Problem } from './controls';
 import { colors, ui } from './theme';
 
 /** Asks for the password. `unlock` resolves to an error message, or '' when it worked. */
 export function Unlock({ unlock }: { unlock: (password: string) => Promise<string> }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const ready = !busy && text !== '';
 
   async function submit() {
-    if (!ready) return;
-    setBusy(true);
-    setError(await unlock(text));
-    setBusy(false);
+    setError(text === '' ? 'Please type your password.' : await unlock(text));
   }
 
   return (
-    <View style={[ui.card, { width: '100%', maxWidth: 400, alignSelf: 'center', marginTop: 48, gap: 16 }]}>
-      <Text accessibilityRole="header" style={ui.title}>Enter your password</Text>
-      <TextInput
-        accessibilityLabel="Password"
+    <View style={[ui.card, { width: '100%', maxWidth: 440, alignSelf: 'center', marginTop: 32, gap: 16 }]}>
+      <Heading>Welcome</Heading>
+      <Field
+        label="Password"
         autoComplete="current-password"
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus
         secureTextEntry
+        maxLength={undefined}
         value={text}
         onChangeText={setText}
         onSubmitEditing={submit}
-        style={[ui.input, error !== '' && { borderColor: colors.danger }]}
+        style={error !== '' && { borderColor: colors.danger }}
       />
-      {error !== '' && <Text role="alert" style={ui.danger}>{error}</Text>}
-      <Pressable accessibilityRole="button" disabled={!ready} onPress={submit} style={[ui.button, !ready && { backgroundColor: colors.surface2 }]}>
-        <Text style={[ui.buttonText, !ready && { color: colors.muted }]}>Unlock</Text>
-      </Pressable>
+      <Problem text={error} />
+      <Button text="Open my budget" onPress={submit} />
     </View>
   );
 }

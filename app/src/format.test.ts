@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addMonths, caretBefore, formatPeso, formatPesoCell, groupDigits, parseMoney, plain, weekday } from './format.ts';
+import { addDays, addMonths, caretBefore, dueIn, dueText, formatPeso, formatPesoCell, groupDigits, parseMoney, plain, weekday } from './format.ts';
 
 test('parseMoney reads what people type', () => {
   for (const [text, cents] of [['32,000', 3200000], ['₱1,234.5', 123450], ['0.29', 29], ['.5', 50], ['12.', 1200], ['0', 0]] as const)
@@ -46,4 +46,16 @@ test('dates', () => {
   assert.equal(addMonths('2026-12', 1), '2027-01');
   assert.equal(addMonths('2026-01', -1), '2025-12');
   assert.equal(weekday('2026-11-01'), 0);
+  assert.equal(addDays('2027-01-01', -1), '2026-12-31');
+});
+
+test('due days', () => {
+  const text = (day: number, month: string, today: string) => dueText(dueIn(day, month, today), day, month);
+  assert.equal(text(14, '2026-12', '2026-12-14'), 'Due today');
+  assert.equal(text(15, '2026-12', '2026-12-14'), 'Due tomorrow');
+  assert.equal(text(17, '2026-12', '2026-12-14'), 'Due in 3 days');
+  assert.equal(text(28, '2026-12', '2026-12-14'), 'Due on 28 December');
+  assert.equal(text(13, '2026-12', '2026-12-14'), 'Late by 1 day');
+  assert.equal(text(31, '2026-11', '2026-12-02'), 'Late by 2 days'); // November has 30 days
+  assert.equal(text(31, '2027-02', '2027-02-01'), 'Due on 28 February');
 });

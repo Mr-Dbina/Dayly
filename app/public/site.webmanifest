@@ -3,7 +3,7 @@
   "short_name": "Dayly",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#141414",
+  "background_color": "#f2f8f6",
   "theme_color": "#0f766e",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

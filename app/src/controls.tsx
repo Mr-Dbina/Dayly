@@ -1,18 +1,114 @@
-import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, useWindowDimensions, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
-import { caretBefore, groupDigits, parseMoney, plain } from './format';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { caretBefore, groupDigits } from './format';
 import { colors, ui } from './theme';
 
-/** Runs a change on the server, then reloads. Resolves to false when it failed. */
-export type Run = (change: () => Promise<unknown>) => Promise<boolean>;
+/** Runs a change on the server, then reloads and shows `done`. Resolves to false when it failed. */
+export type Run = (change: () => Promise<unknown>, done?: string) => Promise<boolean>;
+
+const KINDS = {
+  main: { backgroundColor: colors.accent, borderColor: colors.accent, color: colors.onAccent },
+  add: { backgroundColor: colors.amber, borderColor: colors.amber, color: colors.text },
+  plain: { backgroundColor: colors.surface, borderColor: colors.accent, color: colors.accent },
+  danger: { backgroundColor: colors.surface, borderColor: colors.danger, color: colors.danger },
+};
+
+/** Ignores more taps until `onPress` is done, so a double tap does not save twice. */
+export function Button({ text, label, kind = 'main', onPress }: {
+  text: string; label?: string; kind?: keyof typeof KINDS; onPress: () => unknown;
+}) {
+  const [busy, setBusy] = useState(false);
+  const { color, ...box } = KINDS[kind];
+  async function press() {
+    setBusy(true);
+    try {
+      await onPress();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={busy}
+      onPress={press}
+      style={({ pressed }) => [
+        { minHeight: 56, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+        box, (pressed || busy) && { opacity: 0.7 },
+      ]}
+    >
+      <Text style={{ color, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{text}</Text>
+    </Pressable>
+  );
+}
+
+/** Asks for a second tap before deleting. */
+export function DeleteButton({ name, onDelete }: { name: string; onDelete: () => unknown }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  return (
+    <Button
+      kind="danger"
+      text={armed ? 'Tap again to delete' : 'Delete'}
+      label={armed ? `Tap again to delete ${name}` : `Delete ${name}`}
+      onPress={() => (armed ? onDelete() : setArmed(true))}
+    />
+  );
+}
+
+/** Large buttons of which one is picked. */
+export function Choices<T extends string>({ options, value, onPick }: {
+  options: { value: T; text: string }[]; value: T | null; onPick: (value: T) => void;
+}) {
+  return (
+    <View role="radiogroup" style={ui.wrap}>
+      {options.map((o) => {
+        const picked = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            role="radio"
+            aria-checked={picked}
+            onPress={() => onPick(o.value)}
+            style={{
+              minHeight: 56, paddingHorizontal: 18, borderRadius: 14, borderWidth: 2, justifyContent: 'center',
+              borderColor: picked ? colors.accent : colors.inputLine, backgroundColor: picked ? colors.accent : colors.surface,
+            }}
+          >
+            <Text style={{ color: picked ? colors.onAccent : colors.text, fontSize: 18, fontWeight: '600' }}>{picked ? '✓ ' : ''}{o.text}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+type FieldProps = Omit<TextInputProps, 'onChangeText'> & { label: string; hint?: string; onChangeText: (text: string) => void };
+
+/** A text box with its label always visible above it. */
+export function Field({ label, hint, style, ...props }: FieldProps) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={ui.strong}>{label}</Text>
+      {hint && <Text style={ui.small}>{hint}</Text>}
+      <TextInput maxLength={100} {...props} accessibilityLabel={hint ? `${label} ${hint}` : label} style={[ui.input, style]} />
+    </View>
+  );
+}
 
 /** A money box that adds thousands separators while typing and ignores anything that is not an amount. */
-function AmountInput({ onChangeText, ...props }: Omit<TextInputProps, 'onChangeText'> & { onChangeText: (text: string) => void }) {
+export function AmountField({ onChangeText, ...props }: FieldProps) {
   return (
-    <TextInput
+    <Field
       {...props}
       inputMode="decimal"
       maxLength={20}
+      onChangeText={() => {}} // onChange does the work: it also needs the caret
       onChange={(e) => {
         const typed = e.nativeEvent.text;
         const box = e.target as unknown as HTMLInputElement;
@@ -30,119 +126,11 @@ function AmountInput({ onChangeText, ...props }: Omit<TextInputProps, 'onChangeT
   );
 }
 
-type EditProps = {
-  label: string; value: string; placeholder?: string; numeric?: boolean; style?: StyleProp<TextStyle>;
-  /** The text to save, or null to ignore what was typed and keep the old value. */
-  clean: (text: string) => string | null;
-  save: (text: string) => Promise<boolean>;
-};
-
-/** A text box that saves when you leave it. A value the server refuses stays, with a red border. */
-function EditText({ label, value, placeholder, numeric, style, clean, save }: EditProps) {
-  const [text, setText] = useState(value);
-  const [bad, setBad] = useState(false);
-  useEffect(() => {
-    setText(value);
-    setBad(false);
-  }, [value]);
-
-  async function commit() {
-    const next = clean(text) ?? value;
-    setText(next);
-    if (next === value) return setBad(false);
-    setBad(!(await save(next)));
-  }
-
-  const Box = numeric ? AmountInput : TextInput;
-  return (
-    <Box
-      accessibilityLabel={bad ? `${label}, not saved, check the value` : label}
-      style={[ui.input, numeric && { textAlign: 'right' }, style, bad && { borderColor: colors.danger }]}
-      value={text}
-      onChangeText={setText}
-      onBlur={commit}
-      onSubmitEditing={commit}
-      placeholder={placeholder}
-      placeholderTextColor={colors.muted}
-      maxLength={100}
-    />
-  );
+export function Heading({ children }: { children: ReactNode }) {
+  return <Text accessibilityRole="header" aria-level={2} style={ui.heading}>{children}</Text>;
 }
 
-export function NameInput(props: { label: string; value: string; style?: StyleProp<TextStyle>; save: (name: string) => Promise<boolean> }) {
-  return <EditText {...props} clean={(text) => text.trim() || null} />;
-}
-
-/** `value` null shows the placeholder. Emptying the box saves null when `optional`, else the old value stays. */
-export function MoneyInput(props: {
-  label: string; value: number | null; placeholder?: string; optional?: boolean; style?: StyleProp<TextStyle>;
-  save: (cents: number | null) => Promise<boolean>;
-}) {
-  const { value, optional, save } = props;
-  return (
-    <EditText
-      {...props}
-      numeric
-      value={value === null ? '' : plain(value)}
-      clean={(text) => {
-        if (text === '') return optional ? '' : null;
-        const cents = parseMoney(text);
-        return cents === null ? null : plain(cents);
-      }}
-      save={(text) => save(parseMoney(text))}
-    />
-  );
-}
-
-/** Asks for a second tap before deleting. */
-export function DeleteButton({ name, onDelete }: { name: string; onDelete: () => void }) {
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={armed ? `Confirm delete ${name}` : `Delete ${name}`}
-      style={ui.iconButton}
-      onPress={() => (armed ? onDelete() : setArmed(true))}
-    >
-      <Text style={armed ? ui.danger : { color: colors.muted, fontSize: 20 }}>{armed ? 'Delete?' : '×'}</Text>
-    </Pressable>
-  );
-}
-
-/** Name and amount boxes with an Add button. Keeps what was typed when saving fails. */
-export function AddRow({ namePlaceholder, button, add }: {
-  namePlaceholder: string; button: string; add: (name: string, cents: number) => Promise<boolean>;
-}) {
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [busy, setBusy] = useState(false);
-  const phone = useWindowDimensions().width < 640; // the name gets its own line
-  const cents = parseMoney(amount);
-  const ready = !busy && name.trim() !== '' && cents !== null && cents > 0;
-
-  async function submit() {
-    if (!ready) return;
-    setBusy(true);
-    if (await add(name.trim(), cents)) {
-      setName('');
-      setAmount('');
-    }
-    setBusy(false);
-  }
-
-  const input = { placeholderTextColor: colors.muted, onSubmitEditing: submit };
-  return (
-    <>
-      <TextInput {...input} accessibilityLabel={namePlaceholder} placeholder={namePlaceholder} value={name} onChangeText={setName} maxLength={100} style={[ui.input, phone ? { width: '100%' } : { flex: 1 }]} />
-      <AmountInput {...input} accessibilityLabel={`${button} amount`} placeholder="Amount" value={amount} onChangeText={setAmount} style={[ui.input, phone ? { flex: 1 } : { width: 112 }, { textAlign: 'right' }]} />
-      <Pressable accessibilityRole="button" accessibilityLabel={button} disabled={!ready} onPress={submit} style={[ui.button, !ready && { backgroundColor: colors.surface2 }]}>
-        <Text style={[ui.buttonText, !ready && { color: colors.muted }]}>Add</Text>
-      </Pressable>
-    </>
-  );
+/** Says what is still missing in a form. */
+export function Problem({ text }: { text: string }) {
+  return text === '' ? null : <Text role="alert" style={ui.danger}>{text}</Text>;
 }

@@ -30,6 +30,7 @@ pub fn router(db: PgPool, password: Option<String>) -> Router {
     Router::new()
         .route("/api/v1/months/{month}", get(get_month).put(put_month))
         .route("/api/v1/months/{month}/items", post(add_item))
+        .route("/api/v1/months/{month}/copy", post(copy_last_month))
         .route("/api/v1/items/{id}", put(update_item).delete(delete_item))
         .route("/api/v1/spending", post(add_spending))
         .route("/api/v1/spending/{id}", delete(delete_spending))
@@ -116,6 +117,10 @@ fn check_name(name: &str) -> Result<&str, AppError> {
     if (1..=100).contains(&name.chars().count()) { Ok(name) } else { invalid("Enter a name of up to 100 characters.") }
 }
 
+fn check_due_day(day: Option<i16>) -> Result<Option<i16>, AppError> {
+    if day.is_none_or(|d| (1..=31).contains(&d)) { Ok(day) } else { invalid("The due day must be between 1 and 31.") }
+}
+
 // ---- months ----
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -125,6 +130,7 @@ struct Item {
     name: String,
     budget_cents: i64,
     actual_cents: Option<i64>,
+    due_day: Option<i16>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -142,6 +148,8 @@ struct MonthView {
     items: Vec<Item>,
     spending: Vec<Spending>,
     summary: Summary,
+    /// This month is still empty and last month has a plan to copy.
+    can_copy: bool,
 }
 
 #[derive(Deserialize)]
@@ -159,7 +167,7 @@ async fn get_month(State(db): State<PgPool>, Path(month): Path<String>, Query(q)
             .await?
             .unwrap_or_default();
     let items: Vec<Item> =
-        sqlx::query_as("SELECT id, category, name, budget_cents, actual_cents FROM items WHERE month = $1 ORDER BY id")
+        sqlx::query_as("SELECT id, category, name, budget_cents, actual_cents, due_day FROM items WHERE month = $1 ORDER BY id")
             .bind(month)
             .fetch_all(&db)
             .await?;
@@ -175,7 +183,52 @@ async fn get_month(State(db): State<PgPool>, Path(month): Path<String>, Query(q)
     let planned: i64 = items.iter().map(|i| i.actual_cents.unwrap_or(i.budget_cents)).sum();
     let by_day: Vec<_> = spending.iter().map(|s| (s.spent_on, s.amount_cents)).collect();
     let summary = summarize(month, q.today, income_cents - planned - cushion_cents, &by_day);
-    Ok(ok(MonthView { income_cents, cushion_cents, items, spending, summary }))
+    let can_copy = income_cents == 0 && items.is_empty() && has_plan(&db, month - Months::new(1)).await?;
+    Ok(ok(MonthView { income_cents, cushion_cents, items, spending, summary, can_copy }))
+}
+
+async fn has_plan(db: impl sqlx::PgExecutor<'_>, month: NaiveDate) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM months WHERE month = $1 AND income_cents > 0)
+             OR EXISTS (SELECT 1 FROM items WHERE month = $1)",
+    )
+    .bind(month)
+    .fetch_one(db)
+    .await
+}
+
+/// Fills an empty month with last month's income, cushion and items. Real amounts start empty.
+async fn copy_last_month(State(db): State<PgPool>, Path(month): Path<String>) -> Reply {
+    let month = parse_month(&month)?;
+    let last = month - Months::new(1);
+    let mut tx = db.begin().await?;
+    sqlx::query("INSERT INTO months (month) VALUES ($1) ON CONFLICT DO NOTHING").bind(month).execute(&mut *tx).await?;
+    // The lock makes a second tap wait, and then find the month already filled.
+    sqlx::query("SELECT 1 FROM months WHERE month = $1 FOR UPDATE").bind(month).execute(&mut *tx).await?;
+    if has_plan(&mut *tx, month).await? {
+        return invalid("This month already has a budget.");
+    }
+    if !has_plan(&mut *tx, last).await? {
+        return invalid("Last month has no budget to copy.");
+    }
+    sqlx::query(
+        "UPDATE months SET income_cents = l.income_cents, cushion_cents = l.cushion_cents
+         FROM months l WHERE months.month = $1 AND l.month = $2",
+    )
+    .bind(month)
+    .bind(last)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO items (month, category, name, budget_cents, due_day)
+         SELECT $1, category, name, budget_cents, due_day FROM items WHERE month = $2 ORDER BY id",
+    )
+    .bind(month)
+    .bind(last)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(ok(()))
 }
 
 #[derive(Deserialize)]
@@ -214,11 +267,12 @@ struct NewItem {
     category: Category,
     name: String,
     budget_cents: i64,
+    due_day: Option<i16>,
 }
 
 async fn add_item(State(db): State<PgPool>, Path(month): Path<String>, body: Body<NewItem>) -> Reply {
     let (month, Json(b)) = (parse_month(&month)?, body?);
-    let (name, budget) = (check_name(&b.name)?, check_money(b.budget_cents)?);
+    let (name, budget, due_day) = (check_name(&b.name)?, check_money(b.budget_cents)?, check_due_day(b.due_day)?);
     let category = match b.category {
         Category::Bill => "bill",
         Category::Expense => "expense",
@@ -227,11 +281,12 @@ async fn add_item(State(db): State<PgPool>, Path(month): Path<String>, body: Bod
     };
     let mut tx = db.begin().await?;
     sqlx::query("INSERT INTO months (month) VALUES ($1) ON CONFLICT DO NOTHING").bind(month).execute(&mut *tx).await?;
-    sqlx::query("INSERT INTO items (month, category, name, budget_cents) VALUES ($1, $2, $3, $4)")
+    sqlx::query("INSERT INTO items (month, category, name, budget_cents, due_day) VALUES ($1, $2, $3, $4, $5)")
         .bind(month)
         .bind(category)
         .bind(name)
         .bind(budget)
+        .bind(due_day)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -243,15 +298,17 @@ struct ItemInput {
     name: String,
     budget_cents: i64,
     actual_cents: Option<i64>,
+    due_day: Option<i16>,
 }
 
 async fn update_item(State(db): State<PgPool>, Path(id): Path<i64>, body: Body<ItemInput>) -> Reply {
     let Json(b) = body?;
-    let done = sqlx::query("UPDATE items SET name = $2, budget_cents = $3, actual_cents = $4 WHERE id = $1")
+    let done = sqlx::query("UPDATE items SET name = $2, budget_cents = $3, actual_cents = $4, due_day = $5 WHERE id = $1")
         .bind(id)
         .bind(check_name(&b.name)?)
         .bind(check_money(b.budget_cents)?)
         .bind(b.actual_cents.map(check_money).transpose()?)
+        .bind(check_due_day(b.due_day)?)
         .execute(&db)
         .await?;
     found(done.rows_affected())
@@ -342,6 +399,32 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn copies_last_month_once(db: PgPool) {
+        let copy = async || call(&db, "POST", "/months/2027-01/copy", json!(null)).await;
+        assert_eq!(copy().await.0, 400); // nothing to copy yet
+
+        call(&db, "PUT", "/months/2026-12", json!({ "income_cents": 3_200_000, "cushion_cents": 5_000 })).await;
+        let item = json!({ "category": "bill", "name": "Water", "budget_cents": 40_000, "due_day": 15 });
+        assert_eq!(call(&db, "POST", "/months/2026-12/items", item).await.0, 200);
+        let (_, dec) = call(&db, "GET", "/months/2026-12?today=2026-12-14", json!(null)).await;
+        assert_eq!((&dec["data"]["items"][0]["due_day"], &dec["data"]["can_copy"]), (&json!(15), &json!(false)));
+        let id = &dec["data"]["items"][0]["id"];
+        let paid = json!({ "name": "Water", "budget_cents": 40_000, "actual_cents": 41_000, "due_day": 16 });
+        assert_eq!(call(&db, "PUT", &format!("/items/{id}"), paid).await.0, 200);
+
+        let view = "/months/2027-01?today=2027-01-01";
+        assert_eq!(call(&db, "GET", view, json!(null)).await.1["data"]["can_copy"], true);
+        let (first, second) = tokio::join!(copy(), copy()); // a double tap
+        assert_eq!([first.0, second.0].iter().filter(|s| **s == 200).count(), 1);
+
+        let jan = &call(&db, "GET", view, json!(null)).await.1["data"];
+        assert_eq!((&jan["income_cents"], &jan["cushion_cents"], &jan["can_copy"]), (&json!(3_200_000), &json!(5_000), &json!(false)));
+        assert_eq!(jan["items"].as_array().unwrap().len(), 1);
+        let item = &jan["items"][0];
+        assert_eq!((&item["budget_cents"], &item["actual_cents"], &item["due_day"]), (&json!(40_000), &json!(null), &json!(16)));
+    }
+
+    #[sqlx::test]
     async fn needs_the_password(db: PgPool) {
         for (sent, status) in [
             (None, 401),
@@ -369,6 +452,7 @@ mod tests {
             ("PUT", "/months/2026-11", json!({ "income_cents": 1.5, "cushion_cents": 0 })),
             ("POST", "/months/2026-11/items", json!({ "category": "fun", "name": "x", "budget_cents": 1 })),
             ("POST", "/months/2026-11/items", json!({ "category": "bill", "name": "  ", "budget_cents": 1 })),
+            ("POST", "/months/2026-11/items", json!({ "category": "bill", "name": "x", "budget_cents": 1, "due_day": 32 })),
             ("POST", "/spending", json!({ "spent_on": "2026-11-31", "name": "x", "amount_cents": 1 })),
             ("POST", "/spending", json!({ "spent_on": "2026-11-30", "name": "x", "amount_cents": 0 })),
         ] {

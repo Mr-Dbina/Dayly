@@ -1,3 +1,23 @@
+# Pages, dashboard and a simpler look
+
+For older people who are not used to technology: one job per page, large text, plain words.
+
+## What changed
+
+- **Menu:** Home, Bills, Add, History and Budget. A sidebar from 1024px wide, a bottom bar with a raised + below that. The page is in the web address, so Back works.
+- **Home:** what can be spent today, money left this month, the next bills, the last things bought. An empty month offers to copy last month.
+- **Bills:** "Mark as paid" with "Undo", and an optional due day. This replaces typing an "Actual" amount; the real amount can still be changed after marking.
+- **Add:** amount, a quick choice (Food, Groceries, Transport, Medicine, Load, Other) and the day.
+- **Forms:** a Save button instead of saving when leaving a box. Every box has a visible label.
+- **Look:** light, with the colors of the logo.
+- **API:** `due_day` on items, `can_copy` in the month reply, `POST /api/v1/months/{month}/copy`. The daily math did not change.
+
+## Before deploying
+
+Migration `0003_due_day` runs when the new server starts. After that, the old version refuses to start on the same database. A Vercel preview that shares the live `DATABASE_URL` would do this to the live site, so give previews their own database first. To go back, run `0003_due_day.down.sql` and delete version 3 from `_sqlx_migrations`.
+
+---
+
 # Philippine pesos, brand and UX
 
 Branch `feat/peso-brand-ux`. Display only: no calculation, stored amount, API route, login code or database schema changed.

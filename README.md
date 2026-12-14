@@ -2,7 +2,7 @@
 
 Zero-based budget app. It divides the amount left after the plan across the days left in the month.
 
-- `app/`: Expo (React Native) for web, Android and iOS. Change the look in `app/src/theme.ts`.
+- `app/`: Expo (React Native) for web, Android and iOS. Change the look in `app/src/theme.ts`. The pages are `Home`, `Bills`, `Add`, `History` and `Budget` in `app/src/`; the menu is `Nav.tsx`.
 - `src/`: Rust (Axum) API. The daily math is in `src/budget.rs`.
 - `api/index.rs`: runs the same API as a Vercel function.
 - `mockups/`: the first design mock.

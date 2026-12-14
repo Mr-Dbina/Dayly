@@ -59,6 +59,12 @@ export function addMonths(month: string, n: number): string {
   return isoDate(new Date(y, m - 1 + n, 1)).slice(0, 7);
 }
 
+/** "2026-12-01" and -1 to "2026-11-30" */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return isoDate(new Date(y, m - 1, d + n));
+}
+
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -76,4 +82,23 @@ export function weekday(date: string): number {
 export function dayName(date: string): string {
   const [, m, d] = date.split('-').map(Number);
   return `${DAYS[weekday(date)]}, ${d} ${MONTHS[m - 1]}`;
+}
+
+/** Days from today until a due day of that month; below 0 is late. Day 31 means the last day in shorter months. */
+export function dueIn(dueDay: number, month: string, today: string): number {
+  return (Date.parse(`${month}-${String(dueDate(dueDay, month)).padStart(2, '0')}`) - Date.parse(today)) / 86_400_000;
+}
+
+export function dueText(days: number, dueDay: number, month: string): string {
+  if (days === 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  if (days === -1) return 'Late by 1 day';
+  if (days < 0) return `Late by ${-days} days`;
+  if (days <= 7) return `Due in ${days} days`;
+  return `Due on ${dueDate(dueDay, month)} ${MONTHS[Number(month.slice(5)) - 1]}`;
+}
+
+function dueDate(dueDay: number, month: string): number {
+  const [y, m] = month.split('-').map(Number);
+  return Math.min(dueDay, new Date(y, m, 0).getDate());
 }

@@ -3,7 +3,7 @@ const BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000') + '/ap
 
 export type Category = 'bill' | 'expense' | 'debt' | 'savings';
 
-export type Item = { id: number; category: Category; name: string; budget_cents: number; actual_cents: number | null };
+export type Item = { id: number; category: Category; name: string; budget_cents: number; actual_cents: number | null; due_day: number | null };
 
 export type Spending = { id: number; spent_on: string; name: string; amount_cents: number };
 
@@ -12,6 +12,8 @@ export type Month = {
   cushion_cents: number;
   items: Item[];
   spending: Spending[];
+  /** This month is still empty and last month has a plan to copy. */
+  can_copy: boolean;
   summary: {
     days_in_month: number;
     days_left: number;
@@ -60,7 +62,8 @@ async function request<T>(method: string, path: string, body?: object): Promise<
 export const api = {
   month: (month: string, today: string) => request<Month>('GET', `/months/${month}?today=${today}`),
   saveMonth: (month: string, body: { income_cents: number; cushion_cents: number }) => request('PUT', `/months/${month}`, body),
-  addItem: (month: string, body: { category: Category; name: string; budget_cents: number }) => request('POST', `/months/${month}/items`, body),
+  copyLastMonth: (month: string) => request('POST', `/months/${month}/copy`),
+  addItem: (month: string, body: { category: Category; name: string; budget_cents: number; due_day: number | null }) => request('POST', `/months/${month}/items`, body),
   saveItem: ({ id, ...body }: Item) => request('PUT', `/items/${id}`, body),
   deleteItem: (id: number) => request('DELETE', `/items/${id}`),
   addSpending: (body: { spent_on: string; name: string; amount_cents: number }) => request('POST', '/spending', body),
