@@ -51,7 +51,7 @@ export function BottomBar({ page, open }: Props) {
                 <Icon path={l.icon} color={color} />
               </View>
             )}
-            <Text numberOfLines={1} style={{ color, fontSize: 15, fontWeight: here ? '700' : '600' }}>{l.text}</Text>
+            <Text numberOfLines={1} style={{ color, fontSize: 13, fontWeight: here ? '700' : '600' }}>{l.text}</Text>
           </Pressable>
         );
       })}
@@ -75,12 +75,12 @@ export function Sidebar({ page, open }: Props) {
             {...{ 'aria-current': here ? 'page' : undefined }}
             onPress={() => open(l.page)}
             style={{
-              minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, borderRadius: 14,
+              minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, borderRadius: 14,
               backgroundColor: add ? colors.amber : here ? colors.tint : 'transparent',
             }}
           >
             <Icon path={l.icon} color={color} />
-            <Text style={{ color, fontSize: 20, fontWeight: here || add ? '700' : '600' }}>{add ? 'Add spending' : l.text}</Text>
+            <Text style={{ color, fontSize: 16, fontWeight: here || add ? '700' : '600' }}>{add ? 'Add spending' : l.text}</Text>
           </Pressable>
         );
       })}

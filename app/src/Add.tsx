@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { api } from './api';
 import { AmountField, Button, Choices, Field, Heading, Problem, type Run } from './controls';
 import { addDays, dayName, formatPeso, parseMoney } from './format';
-import { colors, ui } from './theme';
+import { ui } from './theme';
 
 const OTHER = 'Other';
 const NAMES = ['Food', 'Groceries', 'Transport', 'Medicine', 'Load', OTHER].map((n) => ({ value: n, text: n }));
@@ -33,7 +33,7 @@ export function Add({ date, today, run, saved }: { date: string; today: string; 
 
   return (
     <View style={[ui.card, { gap: 28, maxWidth: 640 }]}>
-      <AmountField label="1. How much did you spend?" placeholder="₱0" placeholderTextColor={colors.text2} value={amount} onChangeText={setAmount} style={{ fontSize: 32, minHeight: 72, fontWeight: '700' }} />
+      <AmountField label="1. How much did you spend?" placeholder="₱0" value={amount} onChangeText={setAmount} style={{ fontSize: 22, minHeight: 52, fontWeight: '700' }} />
       <View style={{ gap: 12 }}>
         <Heading>2. What was it for?</Heading>
         <Choices options={NAMES} value={pick} onPick={setPick} />

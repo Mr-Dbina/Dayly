@@ -1,15 +1,18 @@
 # Pages, dashboard and a simpler look
 
-For older people who are not used to technology: one job per page, large text, plain words.
+For older people who are not used to technology: one job per page, plain words. Text is 16px and boxes are 44px high; both were larger before.
 
 ## What changed
 
 - **Menu:** Home, Bills, Add, History and Budget. A sidebar from 1024px wide, a bottom bar with a raised + below that. The page is in the web address, so Back works.
 - **Home:** what can be spent today, what was spent and saved (day, week, month, year), money left this month, the next bills, the last things bought. An empty month offers to copy last month.
-- **Bills:** "Mark as paid" with "Undo", and an optional due day. This replaces typing an "Actual" amount; the real amount can still be changed after marking.
+- **Bills:** "Mark as paid" with "Undo", and an optional due day, picked by tapping a calendar. This replaces typing an "Actual" amount; the real amount can still be changed after marking.
+- **Month bar:** arrows for the next and previous month. Tapping the month name opens all months of a year.
+- **Suggested plan:** the Budget page suggests how much to save (20% of the money in, less when little is left) and adds it as savings. The rule is in `app/src/plan.ts`.
 - **Add:** amount, a quick choice (Food, Groceries, Transport, Medicine, Load, Other) and the day.
+- **Help for beginners:** one line under each page title, three setup steps on Home, examples in empty boxes, a clear question before deleting, a button back to the current month, and "Show password".
 - **Forms:** a Save button instead of saving when leaving a box. Every box has a visible label.
-- **Messages:** float at the bottom, move nothing, and close by themselves after 6 seconds.
+- **Messages:** float at the bottom, move nothing, and close by themselves after 10 seconds.
 - **Look:** light, with the colors of the logo. Computers show everything 10% smaller (`zoom` in `app/public/index.html`).
 - **API:** `due_day` and `done_on` (the day it was paid, spent or saved) on items, `GET /api/v1/totals`, `can_copy` in the month reply, `POST /api/v1/months/{month}/copy`. The daily math did not change.
 

@@ -98,7 +98,8 @@ export function dueText(days: number, dueDay: number, month: string): string {
   return `Due on ${dueDate(dueDay, month)} ${MONTHS[Number(month.slice(5)) - 1]}`;
 }
 
-function dueDate(dueDay: number, month: string): number {
+/** The date a due day falls on in that month. */
+export function dueDate(dueDay: number, month: string): number {
   const [y, m] = month.split('-').map(Number);
   return Math.min(dueDay, new Date(y, m, 0).getDate());
 }

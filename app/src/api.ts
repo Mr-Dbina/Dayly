@@ -51,7 +51,7 @@ async function request<T>(method: string, path: string, body?: object): Promise<
       body: body && JSON.stringify(body),
     });
   } catch {
-    throw new Error('Cannot reach the server. Check that the API is running, then try again.');
+    throw new Error('Cannot connect. Check your internet, then try again.');
   }
   if (response.status === 401) {
     setPassword('');

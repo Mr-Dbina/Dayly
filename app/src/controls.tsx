@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { caretBefore, groupDigits } from './format';
 import { colors, ui } from './theme';
@@ -50,30 +50,27 @@ export function Button({ text, label, kind = 'main', onPress }: {
       disabled={busy}
       onPress={press}
       style={({ pressed }) => [
-        { minHeight: 56, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+        { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
         box, wide && { alignSelf: 'flex-start' }, (pressed || busy) && { opacity: 0.7 },
       ]}
     >
-      <Text style={{ color, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{text}</Text>
+      <Text style={{ color, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>{text}</Text>
     </Pressable>
   );
 }
 
-/** Asks for a second tap before deleting. */
+/** Asks before deleting, and waits for the answer as long as it takes. */
 export function DeleteButton({ name, onDelete }: { name: string; onDelete: () => unknown }) {
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <Button kind="danger" text="Delete" label={`Delete ${name}`} onPress={() => setAsking(true)} />;
   return (
-    <Button
-      kind="danger"
-      text={armed ? 'Tap again to delete' : 'Delete'}
-      label={armed ? `Tap again to delete ${name}` : `Delete ${name}`}
-      onPress={() => (armed ? onDelete() : setArmed(true))}
-    />
+    <View style={{ width: '100%', gap: 12 }}>
+      <Text role="alert" style={ui.strong}>Do you want to delete {name}? You cannot get it back.</Text>
+      <View style={ui.wrap}>
+        <Button kind="plain" text="No, keep it" onPress={() => setAsking(false)} />
+        <Button kind="danger" text="Yes, delete" label={`Yes, delete ${name}`} onPress={onDelete} />
+      </View>
+    </View>
   );
 }
 
@@ -92,11 +89,11 @@ export function Choices<T extends string>({ options, value, onPick }: {
             aria-checked={picked}
             onPress={() => onPick(o.value)}
             style={{
-              minHeight: 56, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, justifyContent: 'center',
+              minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, justifyContent: 'center',
               borderColor: picked ? colors.accent : colors.inputLine, backgroundColor: picked ? colors.accent : colors.surface,
             }}
           >
-            <Text style={{ color: picked ? colors.onAccent : colors.text, fontSize: 18, fontWeight: '600' }}>{picked ? '✓ ' : ''}{o.text}</Text>
+            <Text style={{ color: picked ? colors.onAccent : colors.text, fontSize: 16, fontWeight: '600' }}>{picked ? '✓ ' : ''}{o.text}</Text>
           </Pressable>
         );
       })}
@@ -109,10 +106,10 @@ type FieldProps = Omit<TextInputProps, 'onChangeText'> & { label: string; hint?:
 /** A text box with its label always visible above it. */
 export function Field({ label, hint, style, ...props }: FieldProps) {
   return (
-    <View style={{ gap: 6 }}>
+    <View style={ui.field}>
       <Text style={ui.strong}>{label}</Text>
       {hint && <Text style={ui.small}>{hint}</Text>}
-      <TextInput maxLength={100} {...props} accessibilityLabel={hint ? `${label} ${hint}` : label} style={[ui.input, style]} />
+      <TextInput maxLength={100} placeholderTextColor={colors.text2} {...props} accessibilityLabel={hint ? `${label} ${hint}` : label} style={[ui.input, style]} />
     </View>
   );
 }

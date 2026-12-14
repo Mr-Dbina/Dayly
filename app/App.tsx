@@ -6,16 +6,25 @@ import { Add } from './src/Add';
 import { api, LockedError, setPassword, type DayTotal, type Month } from './src/api';
 import { Bills } from './src/Bills';
 import { Budget } from './src/Budget';
+import { MonthBar } from './src/Calendar';
 import { Button, useWide, type Run } from './src/controls';
-import { addMonths, isoDate, monthName } from './src/format';
+import { isoDate } from './src/format';
 import { History } from './src/History';
 import { Home } from './src/Home';
 import { Logo } from './src/Logo';
-import { BottomBar, Icon, isPage, Sidebar, type Page } from './src/Nav';
+import { BottomBar, isPage, Sidebar, type Page } from './src/Nav';
 import { colors, ui } from './src/theme';
 import { Unlock } from './src/Unlock';
 
 const TITLES: Record<Page, string> = { home: 'My money', bills: 'Bills', add: 'Add spending', history: 'History', budget: 'Budget' };
+
+const GUIDE: Record<Page, string> = {
+  home: 'See how much you can spend today.',
+  bills: 'Your bills for the month. After you pay one, tap "Mark as paid".',
+  add: 'Bought something? Write it here.',
+  history: 'Tap a day to see what you bought.',
+  budget: 'Your money for the month, and your plan for it.',
+};
 
 /** On the web the page is in the address, so the browser's Back button works. */
 function pageInAddress(): Page {
@@ -91,7 +100,7 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 6000);
+    const timer = setTimeout(() => setNotice(null), 10_000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -161,15 +170,12 @@ export default function App() {
             <View style={{ flex: 1 }}>
               <ScrollView key={page} keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: '100%', maxWidth: wide ? 1280 : undefined, padding: wide ? 32 : 16, paddingBottom: 120, gap: 16 }}>
                 {!wide && page === 'home' && <Logo />}
-                <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch', justifyContent: 'space-between', minHeight: wide ? 58 : undefined, gap: 12 }}>
-                  <Text accessibilityRole="header" style={ui.title}>{TITLES[page]}</Text>
-                  {page !== 'home' && page !== 'add' && (
-                    <View style={[ui.row, { alignSelf: wide ? 'auto' : 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16 }]}>
-                      <Step label="Previous month" icon="M15 5l-7 7 7 7" onPress={() => showMonth(addMonths(month, -1))} />
-                      <Text style={[ui.heading, { minWidth: 184, textAlign: 'center' }]}>{monthName(month)}</Text>
-                      <Step label="Next month" icon="M9 5l7 7-7 7" onPress={() => showMonth(addMonths(month, 1))} />
-                    </View>
-                  )}
+                <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', justifyContent: 'space-between', minHeight: wide ? 46 : undefined, gap: 12 }}>
+                  <View style={{ flexShrink: 1, gap: 4 }}>
+                    <Text accessibilityRole="header" style={ui.title}>{TITLES[page]}</Text>
+                    <Text style={ui.text}>{GUIDE[page]}</Text>
+                  </View>
+                  {page !== 'home' && page !== 'add' && <MonthBar month={month} now={today.slice(0, 7)} onPick={showMonth} />}
                 </View>
                 {page === 'add' ? (
                   <Add key={addDate} date={addDate} today={isoDate(new Date())} run={run} saved={(message) => open(addDate ? 'history' : 'home', '', message)} />
@@ -178,7 +184,7 @@ export default function App() {
                     {page === 'home' && <Home data={data} totals={totals} {...shared} open={open} />}
                     {page === 'bills' && <Bills data={data} {...shared} />}
                     {page === 'history' && <History data={data} {...shared} selected={selected} onSelect={setSelected} addFor={(date) => open('add', date)} />}
-                    {page === 'budget' && <Budget data={data} {...shared} />}
+                    {page === 'budget' && <Budget data={data} {...shared} open={open} />}
                   </View>
                 ) : error === '' && (
                   <View style={{ padding: 48, gap: 16 }}>
@@ -205,17 +211,9 @@ function Message({ role, color, text, button, onPress }: { role: 'alert' | 'stat
   return (
     <View role={role} style={[ui.between, { maxWidth: 560, paddingVertical: 10, paddingLeft: 20, paddingRight: 10, borderRadius: 18, borderWidth: 2, borderColor: color, backgroundColor: colors.surface, boxShadow: '0 6px 20px rgba(15, 23, 42, 0.2)' }]}>
       <Text style={[ui.strong, { flexShrink: 1, color }]}>{text}</Text>
-      <Pressable accessibilityRole="button" onPress={onPress} style={{ minWidth: 56, minHeight: 56, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" onPress={onPress} style={{ minWidth: 44, minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={[ui.strong, { textDecorationLine: 'underline' }]}>{button}</Text>
       </Pressable>
     </View>
-  );
-}
-
-function Step({ label, icon, onPress }: { label: string; icon: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon path={icon} color={colors.accent} />
-    </Pressable>
   );
 }

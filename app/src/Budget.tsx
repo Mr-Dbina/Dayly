@@ -4,6 +4,8 @@ import { api, type Category, type Month } from './api';
 import { AmountField, Button, Columns, Heading, Problem, type Run } from './controls';
 import { formatPeso, parseMoney, plain } from './format';
 import { AddItem, ItemRow, total } from './ItemList';
+import type { Page } from './Nav';
+import { SuggestedPlan } from './SuggestedPlan';
 import { colors, ui } from './theme';
 
 const SECTIONS: { category: Category; title: string; about: string; add: string }[] = [
@@ -11,10 +13,11 @@ const SECTIONS: { category: Category; title: string; about: string; add: string 
   { category: 'savings', title: 'Savings', about: 'Money you want to save every month.', add: 'Add savings' },
 ];
 
-export function Budget({ data, month, today, run }: { data: Month; month: string; today: string; run: Run }) {
+export function Budget({ data, month, today, run, open }: { data: Month; month: string; today: string; run: Run; open: (page: Page) => void }) {
   const of = (...categories: Category[]) => data.items.filter((i) => categories.includes(i.category));
   const { summary } = data;
   const income = <Income data={data} month={month} run={run} />;
+  const plan = data.income_cents > 0 && month >= today.slice(0, 7) ? <SuggestedPlan data={data} month={month} run={run} open={open} /> : null;
   const sections = SECTIONS.map(({ category, title, about, add }) => (
     <View style={[ui.card, { gap: 16 }]}>
       <View style={ui.between}>
@@ -43,7 +46,7 @@ export function Budget({ data, month, today, run }: { data: Month; month: string
         : <Text style={ui.text}>Shared over {summary.days_in_month} days, that is about {formatPeso(summary.plan_per_day)} a day.</Text>}
     </View>
   );
-  return <Columns left={[income, sum]} right={sections} phone={[income, ...sections, sum]} />;
+  return <Columns left={[income, plan, sum]} right={sections} phone={[income, plan, ...sections, sum]} />;
 }
 
 function Income({ data, month, run }: { data: Month; month: string; run: Run }) {
@@ -60,7 +63,7 @@ function Income({ data, month, run }: { data: Month; month: string; run: Run }) 
     if (cents === null) return setProblem('Please type how much money you get.');
     if (aside === null) return setProblem('Please check the money to keep aside.');
     setProblem('');
-    if (await run(() => api.saveMonth(month, { income_cents: cents, cushion_cents: aside }), 'Your money in is saved.')) setOpen(false);
+    if (await run(() => api.saveMonth(month, { income_cents: cents, cushion_cents: aside }), 'Your money in is saved. Open Home to see how much you can spend.')) setOpen(false);
   }
 
   return (
@@ -68,8 +71,8 @@ function Income({ data, month, run }: { data: Month; month: string; run: Run }) 
       <Heading>Money in</Heading>
       {open ? (
         <>
-          <AmountField label="How much money do you get this month?" hint="Your salary, pension or allowance, all together." value={income} onChangeText={setIncome} />
-          <AmountField label="Money to keep aside" hint="For emergencies. You can leave this empty." value={cushion} onChangeText={setCushion} />
+          <AmountField label="How much money do you get this month?" hint="Your salary, pension or allowance, all together." placeholder="Example: 15,000" value={income} onChangeText={setIncome} />
+          <AmountField label="Money to keep aside" hint="For emergencies. You can leave this empty." placeholder="Example: 500" value={cushion} onChangeText={setCushion} />
           <Problem text={problem} />
           <View style={ui.wrap}>
             <Button text="Save" onPress={save} />

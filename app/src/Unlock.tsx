@@ -7,6 +7,7 @@ import { colors, ui } from './theme';
 export function Unlock({ unlock }: { unlock: (password: string) => Promise<string> }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
 
   async function submit() {
     setError(text === '' ? 'Please type your password.' : await unlock(text));
@@ -21,7 +22,7 @@ export function Unlock({ unlock }: { unlock: (password: string) => Promise<strin
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus
-        secureTextEntry
+        secureTextEntry={!visible}
         maxLength={undefined}
         value={text}
         onChangeText={setText}
@@ -29,7 +30,10 @@ export function Unlock({ unlock }: { unlock: (password: string) => Promise<strin
         style={error !== '' && { borderColor: colors.danger }}
       />
       <Problem text={error} />
-      <Button text="Open my budget" onPress={submit} />
+      <View style={ui.wrap}>
+        <Button text="Open my budget" onPress={submit} />
+        <Button kind="plain" text={visible ? 'Hide password' : 'Show password'} onPress={() => setVisible(!visible)} />
+      </View>
     </View>
   );
 }

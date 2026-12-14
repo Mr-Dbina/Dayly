@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { api, type Category, type Item } from './api';
+import { DayPicker } from './Calendar';
 import { AmountField, Button, Choices, DeleteButton, Field, Problem, useWide, type Run } from './controls';
 import { dueIn, dueText, formatPeso, parseMoney, plain } from './format';
 import { colors, ui } from './theme';
 
 const DONE: Record<Category, string> = { bill: 'paid', debt: 'paid', expense: 'spent', savings: 'saved' };
+const EXAMPLE: Record<Category, string> = { bill: 'Electricity', debt: 'Motorcycle loan', expense: 'Groceries', savings: 'Emergency money' };
 const hasDueDay = (category: Category) => category === 'bill' || category === 'debt';
 
 /** The real amount counts once it is known; until then the plan does. Same rule as the API. */
@@ -39,7 +41,7 @@ export function ItemRow({ item, month, today, run, canChange = true }: {
             </Text>
           )}
         </View>
-        <Text style={[ui.strong, { fontSize: 20 }]}>{formatPeso(cost(item))}</Text>
+        <Text style={[ui.strong, { fontSize: 18 }]}>{formatPeso(cost(item))}</Text>
       </View>
       <View style={ui.wrap}>
         <Button kind={done ? 'plain' : 'main'} text={done ? 'Undo' : `Mark as ${word}`} label={done ? `Undo, ${item.name} is not ${word}` : `Mark ${item.name} as ${word}`} onPress={mark} />
@@ -57,21 +59,19 @@ function ItemForm({ categories, item, month, run, close }: {
   const [name, setName] = useState(item?.name ?? '');
   const [amount, setAmount] = useState(item ? plain(item.budget_cents) : '');
   const [real, setReal] = useState(item?.actual_cents == null ? '' : plain(item.actual_cents));
-  const [dueDay, setDueDay] = useState(item?.due_day?.toString() ?? '');
+  const [dueDay, setDueDay] = useState(item?.due_day ?? null);
   const [problem, setProblem] = useState('');
   const done = item !== undefined && item.actual_cents !== null;
-  useEffect(() => setProblem(''), [name, amount, real, dueDay]);
+  useEffect(() => setProblem(''), [name, amount, real]);
 
   async function save() {
     const budget_cents = parseMoney(amount);
     const actual_cents = done ? parseMoney(real) : null;
-    const due_day = dueDay.trim() === '' ? null : Number(dueDay);
     if (name.trim() === '') return setProblem('Please type a name.');
     if (budget_cents === null) return setProblem('Please type the amount.');
     if (done && actual_cents === null) return setProblem(`Please type how much you really ${DONE[category]}.`);
-    if (due_day !== null && !(Number.isInteger(due_day) && due_day >= 1 && due_day <= 31)) return setProblem('The due day must be a number from 1 to 31.');
     setProblem('');
-    const body = { name: name.trim(), budget_cents, due_day };
+    const body = { name: name.trim(), budget_cents, due_day: dueDay };
     const saved = await run(
       () => (item ? api.saveItem({ ...item, ...body, actual_cents }) : api.addItem(month, { ...body, category })),
       `${body.name} is saved.`,
@@ -82,10 +82,10 @@ function ItemForm({ categories, item, month, run, close }: {
   return (
     <View style={{ gap: 16 }}>
       {categories.length > 1 && <Choices options={categories.map((c) => ({ value: c, text: c === 'debt' ? 'Loan or debt' : 'Bill' }))} value={category} onPick={setCategory} />}
-      <Field label="Name" value={name} onChangeText={setName} />
-      <AmountField label="How much each month?" value={amount} onChangeText={setAmount} />
+      <Field label="Name" placeholder={`Example: ${EXAMPLE[category]}`} value={name} onChangeText={setName} />
+      <AmountField label="How much each month?" placeholder="Example: 1,500" value={amount} onChangeText={setAmount} />
       {done && <AmountField label={`How much you really ${DONE[category]}`} value={real} onChangeText={setReal} />}
-      {hasDueDay(category) && <Field label="Which day of the month is it due?" hint="A number from 1 to 31. You can leave this empty." inputMode="numeric" maxLength={2} value={dueDay} onChangeText={setDueDay} />}
+      {hasDueDay(category) && <DayPicker label="Which day of the month is it due?" hint="Tap a day. It repeats every month. You can leave this empty." month={month} value={dueDay} onPick={setDueDay} />}
       <Problem text={problem} />
       <View style={ui.wrap}>
         <Button text="Save" onPress={save} />
