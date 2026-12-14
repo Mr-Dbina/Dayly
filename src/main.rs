@@ -1,4 +1,9 @@
+use std::time::Duration;
+
+use axum::http::{HeaderValue, header};
 use daily::api;
+use sqlx::postgres::PgPoolOptions;
+use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -9,11 +14,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Optional here: the server only listens on this computer.
     let password = std::env::var("APP_PASSWORD").ok();
 
-    let db = sqlx::PgPool::connect(&url).await?;
+    let db = PgPoolOptions::new().acquire_timeout(Duration::from_secs(3)).connect(&url).await?;
     sqlx::migrate!().run(&db).await?;
 
     let listener = tokio::net::TcpListener::bind(&addr).await.map_err(|e| format!("cannot listen on {addr}: {e}"))?;
     println!("API ready at http://{addr}");
-    axum::serve(listener, api::router(db, password)).await?;
+    // The built web app, for dayly.ps1. "no-cache" makes the browser check for a newer build each time.
+    let app = api::router(db, password)
+        .fallback_service(ServeDir::new("app/dist"))
+        .layer(SetResponseHeaderLayer::if_not_present(header::CACHE_CONTROL, HeaderValue::from_static("no-cache")));
+    axum::serve(listener, app).await?;
     Ok(())
 }

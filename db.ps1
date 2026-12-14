@@ -18,6 +18,8 @@ if (-not (Test-Path $data)) {
 
 & "$bin\pg_ctl.exe" status -D $data | Out-Null
 if ($LASTEXITCODE) {
-    & "$bin\pg_ctl.exe" start -w -D $data -l "$data\server.log"
-    if ($LASTEXITCODE) { throw "PostgreSQL did not start. See $data\server.log" }
+    # Its own hidden console: closing the terminal must not stop the database. (-Wait would wait for the database too.)
+    $start = Start-Process "$bin\pg_ctl.exe" "start -w -D `"$data`" -l `"$data\server.log`"" -WindowStyle Hidden -PassThru
+    $start.WaitForExit()
+    if ($start.ExitCode) { throw "PostgreSQL did not start. See $data\server.log" }
 }

@@ -16,6 +16,17 @@ Needs Node 24, Rust, PowerShell 7 and PostgreSQL 18 (programs only; the project 
 
 Then open http://localhost:8081
 
+### Dayly icon (Windows)
+
+`dayly.ps1` opens the app in its own Edge window and runs the database and the API, restarting any that stop. The API serves a built copy of the app at http://localhost:4000; after a code change, the next launch rebuilds it first (about a minute). Closing the window stops what it started. Logs are in `%LOCALAPPDATA%\Dayly`. To put its icon on the desktop, run this in PowerShell from the project folder:
+
+    $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Dayly.lnk")
+    $s.TargetPath = (Get-Command pwsh).Source
+    $s.Arguments = "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PWD\dayly.ps1`""
+    $s.WorkingDirectory = "$PWD"
+    $s.IconLocation = "$PWD\app\assets\dayly.ico"
+    $s.Save()
+
 ## Test
 
     pwsh -ExecutionPolicy Bypass -File db.ps1     # the API tests need the database

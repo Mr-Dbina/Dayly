@@ -40,6 +40,7 @@ export default function App() {
   const [data, setData] = useState<Month | null>(null);
   const [totals, setTotals] = useState<DayTotal[]>([]);
   const [error, setError] = useState('');
+  const [failures, setFailures] = useState(0); // failed loads so far; each one starts the retry timer again
   const [locked, setLocked] = useState(false);
   const [page, setPage] = useState(pageInAddress);
   const [addDate, setAddDate] = useState(''); // the day picked in History, or '' for today
@@ -62,13 +63,22 @@ export default function App() {
       setTotals(freshTotals);
       setError('');
     } catch (e) {
-      if (id === latest.current) fail(e);
+      if (id !== latest.current) return;
+      fail(e);
+      setFailures((n) => n + 1);
     }
   }, [month]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // With nothing on screen, keep trying: the server may still be starting.
+  useEffect(() => {
+    if (data || error === '') return;
+    const timer = setTimeout(load, 3000);
+    return () => clearTimeout(timer);
+  }, [failures, error, data, load]);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
