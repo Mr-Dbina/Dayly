@@ -1,20 +1,20 @@
 import { Text, View } from 'react-native';
-import { api, type Month } from './api';
+import { api, type DayTotal, type Month } from './api';
 import { unpaidBills } from './Bills';
-import { Button, Heading, type Run } from './controls';
+import { Button, Columns, Heading, type Run } from './controls';
 import { addDays, dayName, formatPeso } from './format';
 import { ItemRow } from './ItemList';
 import type { Page } from './Nav';
 import { colors, ui } from './theme';
+import { Totals } from './Totals';
 
 /** The dashboard. Always shows the current month. */
-export function Home({ data, month, today, wide, run, open }: {
-  data: Month; month: string; today: string; wide: boolean; run: Run; open: (page: Page) => void;
+export function Home({ data, totals, month, today, run, open }: {
+  data: Month; totals: DayTotal[]; month: string; today: string; run: Run; open: (page: Page) => void;
 }) {
   const bills = unpaidBills(data);
   const latest = data.spending.slice(-3).reverse();
   const when = (date: string) => (date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : dayName(date));
-  const column = [{ gap: 16 }, wide && { flex: 1 }];
   const bought = (
     <View style={ui.card}>
       <Heading>Last things you bought</Heading>
@@ -31,23 +31,19 @@ export function Home({ data, month, today, wide, run, open }: {
     </View>
   );
 
-  return (
-    <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'flex-start' : 'stretch', gap: 16 }}>
-      <View style={column}>
-        {data.income_cents === 0 ? <Start data={data} month={month} run={run} open={open} /> : <><TodayCard data={data} open={open} /><MonthLeft data={data} /></>}
-        {wide && bought}
-      </View>
-      <View style={column}>
-        <View style={[ui.card, { gap: 16 }]}>
-          <Heading>Bills to pay</Heading>
-          {bills.length === 0 && <Text style={ui.text}>No bills to pay right now.</Text>}
-          {bills.slice(0, 3).map((i) => <ItemRow key={i.id} item={i} month={month} today={today} run={run} canChange={false} />)}
-          <Button kind="plain" text={bills.length > 3 ? `See all ${bills.length} bills to pay` : 'See all bills'} onPress={() => open('bills')} />
-        </View>
-        {!wide && bought}
-      </View>
+  const start = data.income_cents === 0;
+  const first = start ? <Start data={data} month={month} run={run} open={open} /> : <TodayCard data={data} open={open} />;
+  const left = start ? null : <MonthLeft data={data} />;
+  const sums = <Totals rows={totals} today={today} />;
+  const toPay = (
+    <View style={[ui.card, { gap: 16 }]}>
+      <Heading>Bills to pay</Heading>
+      {bills.length === 0 && <Text style={ui.text}>No bills to pay right now.</Text>}
+      {bills.slice(0, 3).map((i) => <ItemRow key={i.id} item={i} month={month} today={today} run={run} canChange={false} />)}
+      <Button kind="plain" text={bills.length > 3 ? `See all ${bills.length} bills to pay` : 'See all bills'} onPress={() => open('bills')} />
     </View>
   );
+  return <Columns left={[first, left, toPay]} right={[sums, bought]} phone={[first, sums, left, toPay, bought]} />;
 }
 
 /** The big number. Never below zero; the sentence says by how much it is over. */

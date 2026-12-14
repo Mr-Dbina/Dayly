@@ -1,10 +1,25 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Pressable, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { caretBefore, groupDigits } from './format';
 import { colors, ui } from './theme';
 
 /** Runs a change on the server, then reloads and shows `done`. Resolves to false when it failed. */
 export type Run = (change: () => Promise<unknown>, done?: string) => Promise<boolean>;
+
+/** Computers: room for the sidebar, two columns and one-line rows. */
+export const useWide = () => useWindowDimensions().width >= 1024;
+
+/** Cards in two columns on computers, and in the order of `phone` below each other elsewhere. */
+export function Columns({ left, right, phone }: { left: ReactNode[]; right: ReactNode[]; phone: ReactNode[] }) {
+  const wide = useWide();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+      {(wide ? [left, right] : [phone]).map((cards, i) => (
+        <View key={i} style={{ flex: 1, minWidth: 0, gap: 16 }}>{cards.map((card, j) => <Fragment key={j}>{card}</Fragment>)}</View>
+      ))}
+    </View>
+  );
+}
 
 const KINDS = {
   main: { backgroundColor: colors.accent, borderColor: colors.accent, color: colors.onAccent },
@@ -13,11 +28,12 @@ const KINDS = {
   danger: { backgroundColor: colors.surface, borderColor: colors.danger, color: colors.danger },
 };
 
-/** Ignores more taps until `onPress` is done, so a double tap does not save twice. */
+/** As wide as its text on computers, full width on phones. Ignores more taps until `onPress` is done, so a double tap does not save twice. */
 export function Button({ text, label, kind = 'main', onPress }: {
   text: string; label?: string; kind?: keyof typeof KINDS; onPress: () => unknown;
 }) {
   const [busy, setBusy] = useState(false);
+  const wide = useWide();
   const { color, ...box } = KINDS[kind];
   async function press() {
     setBusy(true);
@@ -35,7 +51,7 @@ export function Button({ text, label, kind = 'main', onPress }: {
       onPress={press}
       style={({ pressed }) => [
         { minHeight: 56, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-        box, (pressed || busy) && { opacity: 0.7 },
+        box, wide && { alignSelf: 'flex-start' }, (pressed || busy) && { opacity: 0.7 },
       ]}
     >
       <Text style={{ color, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{text}</Text>
@@ -76,7 +92,7 @@ export function Choices<T extends string>({ options, value, onPick }: {
             aria-checked={picked}
             onPress={() => onPick(o.value)}
             style={{
-              minHeight: 56, paddingHorizontal: 18, borderRadius: 14, borderWidth: 2, justifyContent: 'center',
+              minHeight: 56, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, justifyContent: 'center',
               borderColor: picked ? colors.accent : colors.inputLine, backgroundColor: picked ? colors.accent : colors.surface,
             }}
           >

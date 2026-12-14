@@ -33,6 +33,12 @@
         height: 100%;
         flex: 1;
       }
+      /* Computers: everything 10% smaller. Same width as useWide in src/controls.tsx. */
+      @media (min-width: 1024px) {
+        #root {
+          zoom: 0.9;
+        }
+      }
     </style>
   </head>
 

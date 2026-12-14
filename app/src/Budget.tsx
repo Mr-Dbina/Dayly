@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { api, type Category, type Month } from './api';
-import { AmountField, Button, Heading, Problem, type Run } from './controls';
+import { AmountField, Button, Columns, Heading, Problem, type Run } from './controls';
 import { formatPeso, parseMoney, plain } from './format';
 import { AddItem, ItemRow, total } from './ItemList';
 import { colors, ui } from './theme';
@@ -14,37 +14,36 @@ const SECTIONS: { category: Category; title: string; about: string; add: string 
 export function Budget({ data, month, today, run }: { data: Month; month: string; today: string; run: Run }) {
   const of = (...categories: Category[]) => data.items.filter((i) => categories.includes(i.category));
   const { summary } = data;
-  return (
-    <View style={{ gap: 16 }}>
-      <Income data={data} month={month} run={run} />
-      {SECTIONS.map(({ category, title, about, add }) => (
-        <View key={category} style={[ui.card, { gap: 16 }]}>
-          <View style={ui.between}>
-            <Heading>{title}</Heading>
-            <Text style={ui.heading}>{formatPeso(total(of(category)))}</Text>
-          </View>
-          <Text style={ui.small}>{about}</Text>
-          {of(category).map((i) => <ItemRow key={i.id} item={i} month={month} today={today} run={run} />)}
-          <AddItem text={add} categories={[category]} month={month} run={run} />
-        </View>
-      ))}
-      <View style={ui.card}>
-        <Heading>How your daily money is worked out</Heading>
-        <Line text="Money in" cents={data.income_cents} />
-        <Line text="Bills and debts" cents={-total(of('bill', 'debt'))} />
-        <Line text="Regular expenses" cents={-total(of('expense'))} />
-        <Line text="Savings" cents={-total(of('savings'))} />
-        <Line text="Kept aside" cents={-data.cushion_cents} />
-        <View style={[ui.between, ui.divider]}>
-          <Text style={ui.strong}>Left to spend</Text>
-          <Text style={[ui.heading, { color: summary.amount_left < 0 ? colors.danger : colors.accent }]}>{formatPeso(Math.max(0, summary.amount_left))}</Text>
-        </View>
-        {summary.amount_left < 0
-          ? <Text style={ui.danger}>Your plan is {formatPeso(-summary.amount_left)} more than your money in.</Text>
-          : <Text style={ui.text}>Shared over {summary.days_in_month} days, that is about {formatPeso(summary.plan_per_day)} a day.</Text>}
+  const income = <Income data={data} month={month} run={run} />;
+  const sections = SECTIONS.map(({ category, title, about, add }) => (
+    <View style={[ui.card, { gap: 16 }]}>
+      <View style={ui.between}>
+        <Heading>{title}</Heading>
+        <Text style={ui.heading}>{formatPeso(total(of(category)))}</Text>
       </View>
+      <Text style={ui.small}>{about}</Text>
+      {of(category).map((i) => <ItemRow key={i.id} item={i} month={month} today={today} run={run} />)}
+      <AddItem text={add} categories={[category]} month={month} run={run} />
+    </View>
+  ));
+  const sum = (
+    <View style={ui.card}>
+      <Heading>How your daily money is worked out</Heading>
+      <Line text="Money in" cents={data.income_cents} />
+      <Line text="Bills and debts" cents={-total(of('bill', 'debt'))} />
+      <Line text="Regular expenses" cents={-total(of('expense'))} />
+      <Line text="Savings" cents={-total(of('savings'))} />
+      <Line text="Kept aside" cents={-data.cushion_cents} />
+      <View style={[ui.between, ui.divider]}>
+        <Text style={ui.strong}>Left to spend</Text>
+        <Text style={[ui.heading, { color: summary.amount_left < 0 ? colors.danger : colors.accent }]}>{formatPeso(Math.max(0, summary.amount_left))}</Text>
+      </View>
+      {summary.amount_left < 0
+        ? <Text style={ui.danger}>Your plan is {formatPeso(-summary.amount_left)} more than your money in.</Text>
+        : <Text style={ui.text}>Shared over {summary.days_in_month} days, that is about {formatPeso(summary.plan_per_day)} a day.</Text>}
     </View>
   );
+  return <Columns left={[income, sum]} right={sections} phone={[income, ...sections, sum]} />;
 }
 
 function Income({ data, month, run }: { data: Month; month: string; run: Run }) {

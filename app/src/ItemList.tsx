@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { api, type Category, type Item } from './api';
-import { AmountField, Button, Choices, DeleteButton, Field, Problem, type Run } from './controls';
+import { AmountField, Button, Choices, DeleteButton, Field, Problem, useWide, type Run } from './controls';
 import { dueIn, dueText, formatPeso, parseMoney, plain } from './format';
 import { colors, ui } from './theme';
 
@@ -17,18 +17,19 @@ export function ItemRow({ item, month, today, run, canChange = true }: {
   item: Item; month: string; today: string; run: Run; canChange?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const wide = useWide();
   const word = DONE[item.category];
   const done = item.actual_cents !== null;
   const days = done || item.due_day === null ? null : dueIn(item.due_day, month, today);
   const mark = () => run(
-    () => api.saveItem({ ...item, actual_cents: done ? null : item.budget_cents }),
+    () => api.saveItem({ ...item, actual_cents: done ? null : item.budget_cents, done_on: done ? null : today }),
     done ? `${item.name} is not ${word} yet.` : `${item.name} is marked as ${word}.`,
   );
 
   if (open) return <View style={ui.divider}><ItemForm categories={[item.category]} item={item} month={month} run={run} close={() => setOpen(false)} /></View>;
   return (
-    <View style={[ui.divider, { gap: 12 }]}>
-      <View style={ui.between}>
+    <View style={[ui.divider, { gap: 12 }, wide && { flexDirection: 'row', alignItems: 'center', gap: 20 }]}>
+      <View style={[ui.between, wide && { flex: 1 }]}>
         <View style={{ flex: 1, gap: 4, alignItems: 'flex-start' }}>
           <Text style={ui.strong}>{item.name}</Text>
           {done && <Text style={[ui.small, { color: colors.accent, fontWeight: '700' }]}>✓ {word[0].toUpperCase() + word.slice(1)}</Text>}

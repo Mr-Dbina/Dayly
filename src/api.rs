@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
 };
-use chrono::{Datelike, Months, NaiveDate};
+use chrono::{Datelike, Days, Months, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -31,6 +31,7 @@ pub fn router(db: PgPool, password: Option<String>) -> Router {
         .route("/api/v1/months/{month}", get(get_month).put(put_month))
         .route("/api/v1/months/{month}/items", post(add_item))
         .route("/api/v1/months/{month}/copy", post(copy_last_month))
+        .route("/api/v1/totals", get(get_totals))
         .route("/api/v1/items/{id}", put(update_item).delete(delete_item))
         .route("/api/v1/spending", post(add_spending))
         .route("/api/v1/spending/{id}", delete(delete_spending))
@@ -131,6 +132,7 @@ struct Item {
     budget_cents: i64,
     actual_cents: Option<i64>,
     due_day: Option<i16>,
+    done_on: Option<NaiveDate>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -167,7 +169,7 @@ async fn get_month(State(db): State<PgPool>, Path(month): Path<String>, Query(q)
             .await?
             .unwrap_or_default();
     let items: Vec<Item> =
-        sqlx::query_as("SELECT id, category, name, budget_cents, actual_cents, due_day FROM items WHERE month = $1 ORDER BY id")
+        sqlx::query_as("SELECT id, category, name, budget_cents, actual_cents, due_day, done_on FROM items WHERE month = $1 ORDER BY id")
             .bind(month)
             .fetch_all(&db)
             .await?;
@@ -299,16 +301,23 @@ struct ItemInput {
     budget_cents: i64,
     actual_cents: Option<i64>,
     due_day: Option<i16>,
+    /// The day it was paid, spent or saved. Only kept together with a real amount.
+    done_on: Option<NaiveDate>,
 }
 
 async fn update_item(State(db): State<PgPool>, Path(id): Path<i64>, body: Body<ItemInput>) -> Reply {
     let Json(b) = body?;
-    let done = sqlx::query("UPDATE items SET name = $2, budget_cents = $3, actual_cents = $4, due_day = $5 WHERE id = $1")
+    let done = sqlx::query(
+        "UPDATE items SET name = $2, budget_cents = $3, actual_cents = $4, due_day = $5,
+             done_on = CASE WHEN $4 IS NULL THEN NULL ELSE COALESCE($6, done_on, CURRENT_DATE) END
+         WHERE id = $1",
+    )
         .bind(id)
         .bind(check_name(&b.name)?)
         .bind(check_money(b.budget_cents)?)
         .bind(b.actual_cents.map(check_money).transpose()?)
         .bind(check_due_day(b.due_day)?)
+        .bind(b.done_on.map(check_date).transpose()?)
         .execute(&db)
         .await?;
     found(done.rows_affected())
@@ -347,6 +356,43 @@ async fn add_spending(State(db): State<PgPool>, body: Body<NewSpending>) -> Repl
 
 async fn delete_spending(State(db): State<PgPool>, Path(id): Path<i64>) -> Reply {
     found(sqlx::query("DELETE FROM spending WHERE id = $1").bind(id).execute(&db).await?.rows_affected())
+}
+
+// ---- totals ----
+
+#[derive(Serialize, sqlx::FromRow)]
+struct DayTotal {
+    day: NaiveDate,
+    /// Things bought that day.
+    bought: i64,
+    /// Bills, debts and regular expenses paid that day.
+    paid: i64,
+    saved: i64,
+}
+
+/// What was spent and saved per day, for the year of `today` and the whole week around it.
+async fn get_totals(State(db): State<PgPool>, Query(q): Query<Today>) -> Reply {
+    let today = check_date(q.today)?;
+    let sunday = today - Days::new(today.weekday().num_days_from_sunday().into());
+    let january = today - Days::new(today.ordinal0().into());
+    let next_january = january + Months::new(12);
+    let rows: Vec<DayTotal> = sqlx::query_as(
+        "SELECT day, SUM(bought)::BIGINT AS bought, SUM(paid)::BIGINT AS paid, SUM(saved)::BIGINT AS saved
+         FROM (
+             SELECT spent_on AS day, amount_cents AS bought, 0 AS paid, 0 AS saved FROM spending
+             UNION ALL
+             SELECT done_on, 0,
+                 CASE WHEN category = 'savings' THEN 0 ELSE actual_cents END,
+                 CASE WHEN category = 'savings' THEN actual_cents ELSE 0 END
+             FROM items WHERE actual_cents IS NOT NULL
+         ) entries
+         WHERE day >= $1 AND day < $2 GROUP BY day ORDER BY day",
+    )
+    .bind(january.min(sunday))
+    .bind(next_january.max(sunday + Days::new(7)))
+    .fetch_all(&db)
+    .await?;
+    Ok(ok(rows))
 }
 
 #[cfg(test)]
@@ -422,6 +468,41 @@ mod tests {
         assert_eq!(jan["items"].as_array().unwrap().len(), 1);
         let item = &jan["items"][0];
         assert_eq!((&item["budget_cents"], &item["actual_cents"], &item["due_day"]), (&json!(40_000), &json!(null), &json!(16)));
+    }
+
+    #[sqlx::test]
+    async fn totals_per_day(db: PgPool) {
+        for (category, cents) in [("bill", 1_000), ("savings", 2_000), ("expense", 4_000)] {
+            let item = json!({ "category": category, "name": category, "budget_cents": cents });
+            assert_eq!(call(&db, "POST", "/months/2026-12/items", item).await.0, 200);
+        }
+        let (_, dec) = call(&db, "GET", "/months/2026-12?today=2026-12-14", json!(null)).await;
+        let mark = async |index: usize, actual: Value, day: Value| {
+            let i = &dec["data"]["items"][index];
+            let body = json!({ "name": i["name"], "budget_cents": i["budget_cents"], "actual_cents": actual, "done_on": day });
+            assert_eq!(call(&db, "PUT", &format!("/items/{}", i["id"]), body).await.0, 200);
+        };
+        mark(0, json!(1_100), json!("2026-12-14")).await;
+        mark(1, json!(2_000), json!("2026-12-14")).await; // the expense stays planned, so it must not count
+        for (day, cents) in [("2026-12-14", 50), ("2026-12-14", 25), ("2027-01-02", 7), ("2027-01-03", 9), ("2025-12-31", 3)] {
+            let spend = json!({ "spent_on": day, "name": "Food", "amount_cents": cents });
+            assert_eq!(call(&db, "POST", "/spending", spend).await.0, 200);
+        }
+        let totals = async |today: &str| call(&db, "GET", &format!("/totals?today={today}"), json!(null)).await.1["data"].clone();
+        let dec_14 = json!({ "day": "2026-12-14", "bought": 75, "paid": 1_100, "saved": 2_000 });
+        assert_eq!(totals("2026-12-14").await, json!([dec_14]));
+
+        // The week of Sunday 27 December ends on 2 January.
+        let jan_2 = json!({ "day": "2027-01-02", "bought": 7, "paid": 0, "saved": 0 });
+        assert_eq!(totals("2026-12-30").await, json!([dec_14, jan_2]));
+        mark(2, json!(4_000), json!("2026-12-29")).await;
+        assert_eq!(totals("2027-01-01").await[0], json!({ "day": "2026-12-29", "bought": 0, "paid": 4_000, "saved": 0 }));
+
+        // Undo takes it out again, and forgets the day.
+        mark(2, json!(null), json!("2026-12-29")).await;
+        assert_eq!(totals("2026-12-30").await, json!([dec_14, jan_2]));
+        let (_, dec) = call(&db, "GET", "/months/2026-12?today=2026-12-14", json!(null)).await;
+        assert_eq!((&dec["data"]["items"][0]["done_on"], &dec["data"]["items"][2]["done_on"]), (&json!("2026-12-14"), &json!(null)));
     }
 
     #[sqlx::test]

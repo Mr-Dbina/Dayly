@@ -17,7 +17,7 @@ export const isPage = (text: string): text is Page => LINKS.some((l) => l.page =
 
 type Props = { page: Page; open: (page: Page) => void };
 
-function Icon({ path, color, size = 28 }: { path: string; color: string; size?: number }) {
+export function Icon({ path, color, size = 28 }: { path: string; color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Path d={path} />

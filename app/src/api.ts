@@ -3,9 +3,12 @@ const BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000') + '/ap
 
 export type Category = 'bill' | 'expense' | 'debt' | 'savings';
 
-export type Item = { id: number; category: Category; name: string; budget_cents: number; actual_cents: number | null; due_day: number | null };
+export type Item = { id: number; category: Category; name: string; budget_cents: number; actual_cents: number | null; due_day: number | null; done_on: string | null };
 
 export type Spending = { id: number; spent_on: string; name: string; amount_cents: number };
+
+/** One day: things bought, bills and expenses paid, and savings put away. */
+export type DayTotal = { day: string; bought: number; paid: number; saved: number };
 
 export type Month = {
   income_cents: number;
@@ -61,6 +64,7 @@ async function request<T>(method: string, path: string, body?: object): Promise<
 
 export const api = {
   month: (month: string, today: string) => request<Month>('GET', `/months/${month}?today=${today}`),
+  totals: (today: string) => request<DayTotal[]>('GET', `/totals?today=${today}`),
   saveMonth: (month: string, body: { income_cents: number; cushion_cents: number }) => request('PUT', `/months/${month}`, body),
   copyLastMonth: (month: string) => request('POST', `/months/${month}/copy`),
   addItem: (month: string, body: { category: Category; name: string; budget_cents: number; due_day: number | null }) => request('POST', `/months/${month}/items`, body),
