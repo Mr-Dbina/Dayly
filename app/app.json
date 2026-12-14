@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Daily",
+    "name": "Dayly",
     "slug": "daily",
     "version": "1.0.0",
     "orientation": "default",
@@ -17,9 +17,6 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
     }
   }
 }

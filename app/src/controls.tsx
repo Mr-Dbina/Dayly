@@ -1,15 +1,44 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, type StyleProp, type TextStyle } from 'react-native';
-import { parseMoney, plain } from './format';
+import { Pressable, Text, TextInput, useWindowDimensions, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
+import { caretBefore, groupDigits, parseMoney, plain } from './format';
 import { colors, ui } from './theme';
 
 /** Runs a change on the server, then reloads. Resolves to false when it failed. */
 export type Run = (change: () => Promise<unknown>) => Promise<boolean>;
 
-type EditProps = { label: string; value: string; placeholder?: string; numeric?: boolean; style?: StyleProp<TextStyle>; save: (text: string) => Promise<boolean> | false };
+/** A money box that adds thousands separators while typing and ignores anything that is not an amount. */
+function AmountInput({ onChangeText, ...props }: Omit<TextInputProps, 'onChangeText'> & { onChangeText: (text: string) => void }) {
+  return (
+    <TextInput
+      {...props}
+      inputMode="decimal"
+      maxLength={20}
+      onChange={(e) => {
+        const typed = e.nativeEvent.text;
+        const box = e.target as unknown as HTMLInputElement;
+        if (typeof box.setSelectionRange === 'function') { // web: React moves the caret to the end when the text is rewritten
+          const after = typed.slice(box.selectionStart ?? typed.length).replace(/[\s,₱]/g, '').length;
+          queueMicrotask(() => {
+            const at = caretBefore(box.value, after);
+            box.setSelectionRange(at, at);
+          });
+        }
+        const next = groupDigits(typed);
+        if (next !== null) onChangeText(next);
+      }}
+    />
+  );
+}
 
-/** A text box that saves when you leave it. A value that cannot be saved stays, with a red border. */
-function EditText({ label, value, placeholder, numeric, style, save }: EditProps) {
+type EditProps = {
+  label: string; value: string; placeholder?: string; numeric?: boolean; style?: StyleProp<TextStyle>;
+  /** The text to save, or null to ignore what was typed and keep the old value. */
+  clean: (text: string) => string | null;
+  save: (text: string) => Promise<boolean>;
+};
+
+/** A text box that saves when you leave it. A value the server refuses stays, with a red border. */
+function EditText({ label, value, placeholder, numeric, style, clean, save }: EditProps) {
   const [text, setText] = useState(value);
   const [bad, setBad] = useState(false);
   useEffect(() => {
@@ -18,12 +47,15 @@ function EditText({ label, value, placeholder, numeric, style, save }: EditProps
   }, [value]);
 
   async function commit() {
-    if (text === value) return setBad(false);
-    setBad(!(await save(text)));
+    const next = clean(text) ?? value;
+    setText(next);
+    if (next === value) return setBad(false);
+    setBad(!(await save(next)));
   }
 
+  const Box = numeric ? AmountInput : TextInput;
   return (
-    <TextInput
+    <Box
       accessibilityLabel={bad ? `${label}, not saved, check the value` : label}
       style={[ui.input, numeric && { textAlign: 'right' }, style, bad && { borderColor: colors.danger }]}
       value={text}
@@ -32,17 +64,16 @@ function EditText({ label, value, placeholder, numeric, style, save }: EditProps
       onSubmitEditing={commit}
       placeholder={placeholder}
       placeholderTextColor={colors.muted}
-      inputMode={numeric ? 'decimal' : 'text'}
-      maxLength={numeric ? 20 : 100}
+      maxLength={100}
     />
   );
 }
 
 export function NameInput(props: { label: string; value: string; style?: StyleProp<TextStyle>; save: (name: string) => Promise<boolean> }) {
-  return <EditText {...props} save={(text) => text.trim() !== '' && props.save(text.trim())} />;
+  return <EditText {...props} clean={(text) => text.trim() || null} />;
 }
 
-/** `value` null shows the placeholder. Emptying the box saves null when `optional`, else 0. */
+/** `value` null shows the placeholder. Emptying the box saves null when `optional`, else the old value stays. */
 export function MoneyInput(props: {
   label: string; value: number | null; placeholder?: string; optional?: boolean; style?: StyleProp<TextStyle>;
   save: (cents: number | null) => Promise<boolean>;
@@ -53,11 +84,12 @@ export function MoneyInput(props: {
       {...props}
       numeric
       value={value === null ? '' : plain(value)}
-      save={(text) => {
-        if (text.trim() === '') return save(optional ? null : 0);
+      clean={(text) => {
+        if (text === '') return optional ? '' : null;
         const cents = parseMoney(text);
-        return cents !== null && save(cents);
+        return cents === null ? null : plain(cents);
       }}
+      save={(text) => save(parseMoney(text))}
     />
   );
 }
@@ -89,6 +121,7 @@ export function AddRow({ namePlaceholder, button, add }: {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
+  const phone = useWindowDimensions().width < 640; // the name gets its own line
   const cents = parseMoney(amount);
   const ready = !busy && name.trim() !== '' && cents !== null && cents > 0;
 
@@ -105,8 +138,8 @@ export function AddRow({ namePlaceholder, button, add }: {
   const input = { placeholderTextColor: colors.muted, onSubmitEditing: submit };
   return (
     <>
-      <TextInput {...input} accessibilityLabel={namePlaceholder} placeholder={namePlaceholder} value={name} onChangeText={setName} maxLength={100} style={[ui.input, { flex: 1 }]} />
-      <TextInput {...input} accessibilityLabel={`${button} amount`} placeholder="Amount" value={amount} onChangeText={setAmount} inputMode="decimal" maxLength={20} style={[ui.input, { width: 96, textAlign: 'right' }]} />
+      <TextInput {...input} accessibilityLabel={namePlaceholder} placeholder={namePlaceholder} value={name} onChangeText={setName} maxLength={100} style={[ui.input, phone ? { width: '100%' } : { flex: 1 }]} />
+      <AmountInput {...input} accessibilityLabel={`${button} amount`} placeholder="Amount" value={amount} onChangeText={setAmount} style={[ui.input, phone ? { flex: 1 } : { width: 112 }, { textAlign: 'right' }]} />
       <Pressable accessibilityRole="button" accessibilityLabel={button} disabled={!ready} onPress={submit} style={[ui.button, !ready && { backgroundColor: colors.surface2 }]}>
         <Text style={[ui.buttonText, !ready && { color: colors.muted }]}>Add</Text>
       </Pressable>

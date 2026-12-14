@@ -7,6 +7,7 @@ import { Calendar } from './src/Calendar';
 import type { Run } from './src/controls';
 import { DaySpending } from './src/DaySpending';
 import { addMonths, isoDate, monthName } from './src/format';
+import { Logo } from './src/Logo';
 import { Plan } from './src/Plan';
 import { colors, ui } from './src/theme';
 import { Today } from './src/Today';
@@ -45,6 +46,11 @@ export default function App() {
     load();
   }, [load]);
 
+  function retry() {
+    setError(''); // shows the loading state again
+    load();
+  }
+
   const run: Run = async (change) => {
     try {
       await change();
@@ -79,7 +85,8 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        {locked ? <View style={{ padding: 16 }}><Unlock unlock={unlock} /></View> : <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: '100%', maxWidth: 1200, alignSelf: 'center', padding: wide ? 32 : 16, gap: 16 }}>
+        {locked ? <View style={{ padding: 16 }}><View style={{ alignItems: 'center', marginTop: 48 }}><Logo /></View><Unlock unlock={unlock} /></View> : <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: '100%', maxWidth: 1200, alignSelf: 'center', padding: wide ? 32 : 16, gap: 16 }}>
+          <Logo />
           <View style={ui.between}>
             <Text accessibilityRole="header" style={[ui.title, { fontSize: 24 }]}>{monthName(month)}</Text>
             <View style={ui.row}>
@@ -91,11 +98,16 @@ export default function App() {
           {error !== '' && (
             <View role="alert" style={[ui.card, ui.between, { borderColor: colors.danger }]}>
               <Text style={[ui.danger, { flex: 1 }]}>{error}</Text>
-              <Pressable accessibilityRole="button" style={ui.iconButton} onPress={load}><Text style={ui.text}>Reload</Text></Pressable>
+              <Pressable accessibilityRole="button" style={ui.iconButton} onPress={retry}><Text style={ui.text}>Try again</Text></Pressable>
             </View>
           )}
 
-          {!data && error === '' && <ActivityIndicator accessibilityLabel="Loading" color={colors.accent} style={{ padding: 48 }} />}
+          {!data && error === '' && (
+            <View style={{ padding: 48, gap: 16 }}>
+              <ActivityIndicator accessibilityLabel="Loading" color={colors.accent} />
+              <Text style={[ui.small, { textAlign: 'center' }]}>Loading your budget...</Text>
+            </View>
+          )}
           {data && (
             <View key={month} style={{ flexDirection: wide ? 'row' : 'column', gap: 16 }}>
               <View style={[{ gap: 16 }, wide && { flex: 1 }]}>

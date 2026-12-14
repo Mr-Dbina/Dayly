@@ -140,45 +140,45 @@
       <div class="today-row">
         <div>
           <p class="small">You can spend today</p>
-          <p class="amount">$145</p>
+          <p class="amount">₱145</p>
         </div>
-        <p class="left small"><strong>$2,465 left</strong>17 days, counting today</p>
+        <p class="left small"><strong>₱2,465 left</strong>17 days, counting today</p>
       </div>
 
       <!-- 1 November 2026 is a Sunday, so the grid needs no offset -->
       <ul class="week" aria-hidden="true"><li>Sun<li>Mon<li>Tue<li>Wed<li>Thu<li>Fri<li>Sat</ul>
       <ol class="days" id="days"></ol>
 
-      <div class="plan-head small"><span>$32,000 income</span><span>$4,270 left ÷ 30 days = $142 a day</span></div>
+      <div class="plan-head small"><span>₱32,000 income</span><span>₱4,270 left ÷ 30 days = ₱142 a day</span></div>
       <div class="bar" aria-hidden="true">
         <span class="c2" style="flex:7350"></span><span class="c3" style="flex:4130"></span><span class="c4" style="flex:5050"></span><span class="c5" style="flex:11200"></span><span class="c1" style="flex:4270"></span>
       </div>
       <ul class="legend">
-        <li><i class="c2"></i>Bills<b>$7,350</b></li>
-        <li><i class="c3"></i>Expenses<b>$4,130</b></li>
-        <li><i class="c4"></i>Debt<b>$5,050</b></li>
-        <li><i class="c5"></i>Savings<b>$11,200</b></li>
-        <li><i class="c1"></i>Amount left<b>$4,270</b></li>
+        <li><i class="c2"></i>Bills<b>₱7,350</b></li>
+        <li><i class="c3"></i>Expenses<b>₱4,130</b></li>
+        <li><i class="c4"></i>Debt<b>₱5,050</b></li>
+        <li><i class="c5"></i>Savings<b>₱11,200</b></li>
+        <li><i class="c1"></i>Amount left<b>₱4,270</b></li>
       </ul>
     </section>
 
     <section class="phone" aria-label="Phone app preview">
       <p class="small">Saturday, 14 November</p>
-      <p class="amount">$145</p>
+      <p class="amount">₱145</p>
       <p class="small">to spend today</p>
-      <h2>Yesterday, $161</h2>
+      <h2>Yesterday, ₱161</h2>
       <ul class="rows">
-        <li><span>Dinner with friends</span><span>$96</span></li>
-        <li><span>Taxi</span><span>$65</span></li>
+        <li><span>Dinner with friends</span><span>₱96</span></li>
+        <li><span>Taxi</span><span>₱65</span></li>
       </ul>
       <h2>This month's plan</h2>
       <ul class="rows">
-        <li><span>Income</span><span>$32,000</span></li>
-        <li><span>Bills</span><span>−$7,350</span></li>
-        <li><span>Expenses</span><span>−$4,130</span></li>
-        <li><span>Debt</span><span>−$5,050</span></li>
-        <li><span>Savings</span><span>−$11,200</span></li>
-        <li class="total"><span>Amount left</span><span>$4,270</span></li>
+        <li><span>Income</span><span>₱32,000</span></li>
+        <li><span>Bills</span><span>−₱7,350</span></li>
+        <li><span>Expenses</span><span>−₱4,130</span></li>
+        <li><span>Debt</span><span>−₱5,050</span></li>
+        <li><span>Savings</span><span>−₱11,200</span></li>
+        <li class="total"><span>Amount left</span><span>₱4,270</span></li>
       </ul>
       <span class="btn">Add expense</span>
     </section>
@@ -197,9 +197,9 @@
     const past = day <= spent.length, now = day === spent.length + 1;
     const li = document.createElement("li");
     li.className = past ? "past" : now ? "now" : "";
-    li.setAttribute("aria-label", `${day} November, $${past ? spent[day - 1] + " spent" : perDay + " to spend"}`);
+    li.setAttribute("aria-label", `${day} November, ₱${past ? spent[day - 1] + " spent" : perDay + " to spend"}`);
     if (now) li.setAttribute("aria-current", "date");
-    li.innerHTML = `<span>${now ? "Today" : day}</span><b>$${past ? spent[day - 1] : perDay}</b>`;
+    li.innerHTML = `<span>${now ? "Today" : day}</span><b>₱${past ? spent[day - 1] : perDay}</b>`;
     document.getElementById("days").append(li);
   }
 </script>

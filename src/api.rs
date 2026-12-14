@@ -323,7 +323,7 @@ mod tests {
         let (_, before) = call(&db, "GET", view, json!(null)).await;
         assert_eq!(before["data"]["summary"]["amount_left"], 426_000);
 
-        // Logging the real bill, $10 under plan, frees $10.
+        // Logging the real bill, ₱10 under plan, frees ₱10.
         let id = &before["data"]["items"][0]["id"];
         let actual = json!({ "name": "Bills", "budget_cents": 736_000, "actual_cents": 735_000 });
         assert_eq!(call(&db, "PUT", &format!("/items/{id}"), actual).await.0, 200);

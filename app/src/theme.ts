@@ -9,9 +9,10 @@ export const colors = {
   inputLine: '#716e67',
   text: '#f1efea',
   text2: '#b5b2ab',
-  muted: '#96938c',
-  accent: '#f0b33c',
-  onAccent: '#211803',
+  muted: '#aaa7a0',
+  accent: '#fbbf24',
+  onAccent: '#0f172a',
+  brand: '#34d399',
   danger: '#f2907f',
 };
 

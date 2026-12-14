@@ -2,16 +2,45 @@
 
 /** "1,234.5" to 123450. Returns null when the text is not a valid amount. */
 export function parseMoney(text: string): number | null {
-  const clean = text.replace(/[\s,$]/g, '');
+  const clean = text.replace(/[\s,₱]/g, '');
   if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(clean)) return null;
   const [whole, part = ''] = clean.split('.');
   const cents = Number(whole || 0) * 100 + Number(part.padEnd(2, '0'));
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
-/** 427000 to "$4,270", 14233 to "$142.33" */
-export function money(cents: number): string {
-  return (cents < 0 ? '−$' : '$') + plain(Math.abs(cents));
+/** What is typed into a money box, with thousands separators: "35000" to "35,000". Returns null when it cannot become an amount. */
+export function groupDigits(text: string): string | null {
+  const clean = text.replace(/[\s,₱]/g, '');
+  if (!/^\d*\.?\d{0,2}$/.test(clean)) return null;
+  const [whole, part] = clean.split('.');
+  const grouped = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, ',');
+  return part === undefined ? grouped : `${grouped}.${part}`;
+}
+
+/** Where the caret goes in grouped text so that `after` digits stay to its right. */
+export function caretBefore(text: string, after: number): number {
+  let at = text.length;
+  while (at > 0 && (after > 0 || text[at - 1] === ',')) if (text[--at] !== ',') after--;
+  return at;
+}
+
+/** 3500000 to "₱35,000", 194444 to "₱1,944.44" */
+export function formatPeso(cents: number): string {
+  return pesos(cents, { minimumFractionDigits: cents % 100 ? 2 : 0 });
+}
+
+/** Whole pesos for calendar cells: 194444 to "₱1,944". From `shortFrom` pesos up, "₱35.3K". */
+export function formatPesoCell(cents: number, shortFrom: number): string {
+  const whole = Math.round(cents / 100) * 100;
+  return whole >= shortFrom * 100
+    ? pesos(whole, { notation: 'compact', maximumSignificantDigits: 3 })
+    : formatPeso(whole);
+}
+
+function pesos(cents: number, options: Intl.NumberFormatOptions): string {
+  // `|| 0` turns -0 into 0, which would print as "-₱0".
+  return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', ...options }).format(cents / 100 || 0);
 }
 
 /** 427000 to "4,270", for text boxes */
