@@ -98,6 +98,12 @@ export function dueText(days: number, dueDay: number, month: string): string {
   return `Due on ${dueDate(dueDay, month)} ${MONTHS[Number(month.slice(5)) - 1]}`;
 }
 
+/** 1 to "1st", 12 to "12th", 22 to "22nd" */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${(!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
+}
+
 /** The date a due day falls on in that month. */
 export function dueDate(dueDay: number, month: string): number {
   const [y, m] = month.split('-').map(Number);

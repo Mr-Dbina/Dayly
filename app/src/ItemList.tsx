@@ -51,6 +51,8 @@ export function ItemRow({ item, month, today, run, canChange = true }: {
   );
 }
 
+const BOX = { flexGrow: 1, flexBasis: 260 } as const; // side by side where there is room
+
 /** Adds an item, or changes `item`. */
 function ItemForm({ categories, item, month, run, close }: {
   categories: Category[]; item?: Item; month: string; run: Run; close: () => void;
@@ -82,10 +84,12 @@ function ItemForm({ categories, item, month, run, close }: {
   return (
     <View style={{ gap: 16 }}>
       {categories.length > 1 && <Choices options={categories.map((c) => ({ value: c, text: c === 'debt' ? 'Loan or debt' : 'Bill' }))} value={category} onPick={setCategory} />}
-      <Field label="Name" placeholder={`Example: ${EXAMPLE[category]}`} value={name} onChangeText={setName} />
-      <AmountField label="How much each month?" placeholder="Example: 1,500" value={amount} onChangeText={setAmount} />
-      {done && <AmountField label={`How much you really ${DONE[category]}`} value={real} onChangeText={setReal} />}
-      {hasDueDay(category) && <DayPicker label="Which day of the month is it due?" hint="Tap a day. It repeats every month. You can leave this empty." month={month} value={dueDay} onPick={setDueDay} />}
+      <View style={[ui.wrap, { gap: 16 }]}>
+        <View style={BOX}><Field label="Name" placeholder={`Example: ${EXAMPLE[category]}`} value={name} onChangeText={setName} /></View>
+        <View style={BOX}><AmountField label="How much each month?" placeholder="Example: 1,500" value={amount} onChangeText={setAmount} /></View>
+        {done && <View style={BOX}><AmountField label={`How much you really ${DONE[category]}`} value={real} onChangeText={setReal} /></View>}
+      </View>
+      {hasDueDay(category) && <DayPicker label="When is it due?" hint="You can leave this empty." value={dueDay} onPick={setDueDay} />}
       <Problem text={problem} />
       <View style={ui.wrap}>
         <Button text="Save" onPress={save} />

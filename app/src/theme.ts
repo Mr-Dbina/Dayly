@@ -27,10 +27,10 @@ export const ui = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  field: { gap: 6, width: '100%', maxWidth: 400 }, // boxes and the due-day calendar line up
+  field: { gap: 6, width: '100%' },
   divider: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 16 },
   input: {
-    minHeight: 44, minWidth: 0, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2,
-    borderColor: colors.inputLine, backgroundColor: colors.surface, color: colors.text, fontSize: 16, // iPhone browsers zoom in on smaller boxes
+    minHeight: 52, minWidth: 0, paddingHorizontal: 16, borderRadius: 14, borderWidth: 2,
+    borderColor: colors.inputLine, backgroundColor: colors.surface, color: colors.text, fontSize: 18, // iPhone browsers zoom in below 16
   },
 });

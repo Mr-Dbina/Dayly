@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, addMonths, caretBefore, dueDate, dueIn, dueText, formatPeso, formatPesoCell, groupDigits, parseMoney, plain, weekday } from './format.ts';
+import { addDays, addMonths, caretBefore, dueDate, dueIn, dueText, formatPeso, formatPesoCell, groupDigits, ordinal, parseMoney, plain, weekday } from './format.ts';
 
 test('parseMoney reads what people type', () => {
   for (const [text, cents] of [['32,000', 3200000], ['₱1,234.5', 123450], ['0.29', 29], ['.5', 50], ['12.', 1200], ['0', 0]] as const)
@@ -61,4 +61,8 @@ test('due days', () => {
   assert.equal(dueDate(31, '2027-02'), 28);
   assert.equal(dueDate(31, '2028-02'), 29);
   assert.equal(dueDate(15, '2027-02'), 15);
+});
+
+test('ordinal handles 11 to 13', () => {
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '31st']);
 });

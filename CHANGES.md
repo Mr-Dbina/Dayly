@@ -1,12 +1,12 @@
 # Pages, dashboard and a simpler look
 
-For older people who are not used to technology: one job per page, plain words. Text is 16px and boxes are 44px high; both were larger before.
+For older people who are not used to technology: one job per page, plain words. Text is 16px. Boxes are 52px high with 18px text and as wide as their card.
 
 ## What changed
 
 - **Menu:** Home, Bills, Add, History and Budget. A sidebar from 1024px wide, a bottom bar with a raised + below that. The page is in the web address, so Back works.
 - **Home:** what can be spent today, what was spent and saved (day, week, month, year), money left this month, the next bills, the last things bought. An empty month offers to copy last month.
-- **Bills:** "Mark as paid" with "Undo", and an optional due day, picked by tapping a calendar. This replaces typing an "Actual" amount; the real amount can still be changed after marking.
+- **Bills:** "Mark as paid" with "Undo", and an optional due day, picked from the days 1 to 31 in a box that opens. This replaces typing an "Actual" amount; the real amount can still be changed after marking.
 - **Month bar:** arrows for the next and previous month. Tapping the month name opens all months of a year.
 - **Suggested plan:** the Budget page suggests how much to save (20% of the money in, less when little is left) and adds it as savings. The rule is in `app/src/plan.ts`.
 - **Add:** amount, a quick choice (Food, Groceries, Transport, Medicine, Load, Other) and the day.

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import type { Month } from './api';
-import { addMonths, dayName, dueDate, formatPeso, formatPesoCell, monthName, weekday } from './format';
+import { addMonths, dayName, formatPeso, formatPesoCell, monthName, ordinal, weekday } from './format';
 import { Button } from './controls';
 import { Icon } from './Nav';
 import { colors, ui } from './theme';
@@ -72,14 +72,14 @@ function WeekStart({ month, cell }: { month: string; cell: ViewStyle }) {
 }
 
 /** One day or month to tap. */
-function Cell({ text, label, picked, onPress }: { text: string; label: string; picked: boolean; onPress: () => void }) {
+function Cell({ text, label, picked, idle = 'transparent', onPress }: { text: string; label: string; picked: boolean; idle?: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: picked }}
       accessibilityLabel={picked ? `${label}, picked` : label}
       onPress={onPress}
-      style={{ height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: picked ? colors.accent : 'transparent' }}
+      style={{ height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: picked ? colors.accent : idle }}
     >
       <Text style={{ color: picked ? colors.onAccent : colors.text, fontSize: 16, fontWeight: picked ? '700' : '500' }}>{text}</Text>
     </Pressable>
@@ -88,27 +88,47 @@ function Cell({ text, label, picked, onPress }: { text: string; label: string; p
 
 const PANEL = { borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.surface, padding: 8 } as const;
 
-/** Picks a day that repeats every month. Tapping the picked day again clears it. */
-export function DayPicker({ label, hint, month, value, onPick }: {
-  label: string; hint: string; month: string; value: number | null; onPick: (day: number | null) => void;
+/** A box that opens the days 1 to 31. The picked day repeats every month. */
+export function DayPicker({ label, hint, value, onPick }: {
+  label: string; hint: string; value: number | null; onPick: (day: number | null) => void;
 }) {
-  const cell = { width: `${100 / 7}%`, padding: 1 } as const;
-  const shown = value === null ? null : dueDate(value, month);
+  const [open, setOpen] = useState(false);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const text = value === null ? 'Pick a day' : `${ordinal(value)} of each month`;
+  function pick(day: number | null) {
+    onPick(day);
+    setOpen(false);
+    box.current?.focus(); // the tapped day is gone now, so keyboards would lose their place
+  }
   return (
-    <View role="group" aria-label={label} style={ui.field}>
+    <View style={ui.field}>
       <Text style={ui.strong}>{label}</Text>
       <Text style={ui.small}>{hint}</Text>
-      <View style={[PANEL, { gap: 8 }]}>
-        <Text style={[ui.strong, { textAlign: 'center' }]}>{monthName(month)}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <WeekStart month={month} cell={cell} />
-          {Array.from({ length: dueDate(31, month) }, (_, i) => i + 1).map((day) => (
-            <View key={day} style={cell}>
-              <Cell text={String(day)} label={`Day ${day}`} picked={day === shown} onPress={() => onPick(day === shown ? null : day)} />
-            </View>
-          ))}
+      <Pressable
+        ref={box}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${hint} ${text}`}
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        style={[ui.input, ui.row, open && { borderColor: colors.accent }]}
+      >
+        <Icon path="M4 6h16v15H4zM4 10.5h16M8.5 3v5M15.5 3v5" color={colors.accent} size={22} />
+        <Text style={{ flex: 1, color: value === null ? colors.text2 : colors.text, fontSize: 18 }}>{text}</Text>
+        <Icon path={open ? UP : DOWN} color={colors.accent} size={20} />
+      </Pressable>
+      {open && (
+        <View style={[PANEL, { maxWidth: 480, gap: 8 }]}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+              <View key={day} style={{ width: `${100 / 7}%`, padding: 3 }}>
+                <Cell text={String(day)} label={`Day ${day}`} picked={day === value} idle={colors.tint} onPress={() => pick(day)} />
+              </View>
+            ))}
+          </View>
+          <Text style={[ui.small, { paddingHorizontal: 4 }]}>In shorter months, 29 to 31 mean the last day.</Text>
+          {value !== null && <Button kind="plain" text="No due day" onPress={() => pick(null)} />}
         </View>
-      </View>
+      )}
     </View>
   );
 }
@@ -129,7 +149,7 @@ export function MonthBar({ month, now, onPick }: { month: string; now: string; o
           style={[ui.row, { flex: 1, minHeight: 44, justifyContent: 'center', gap: 4 }]}
         >
           <Text style={ui.heading}>{monthName(month)}</Text>
-          <Icon path={open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} color={colors.accent} size={18} />
+          <Icon path={open ? UP : DOWN} color={colors.accent} size={18} />
         </Pressable>
         <Step label="Next month" icon={RIGHT} onPress={() => { setYear(null); onPick(addMonths(month, 1)); }} />
       </View>
@@ -156,6 +176,8 @@ export function MonthBar({ month, now, onPick }: { month: string; now: string; o
 
 const LEFT = 'M15 5l-7 7 7 7';
 const RIGHT = 'M9 5l7 7-7 7';
+const UP = 'M6 15l6-6 6 6';
+const DOWN = 'M6 9l6 6 6-6';
 
 function Step({ label, icon, onPress }: { label: string; icon: string; onPress: () => void }) {
   return (
