@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily: hero mock</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #141414;
+    --surface: #1c1c1b;
+    --surface-2: #262624;
+    --line: rgb(241 239 234 / .09);
+    --text: #f1efea;
+    --text-2: #b5b2ab;
+    --muted: #96938c;
+    --accent: #f0b33c;
+    --on-accent: #211803;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  ol, ul { list-style: none; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2 { font-weight: 500; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+
+  nav, main { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 48px; }
+  nav { display: flex; align-items: center; gap: 32px; height: 80px; color: var(--text-2); }
+  nav a { padding: 12px 0; transition: color .15s ease-out; }
+  nav a:hover { color: var(--text); }
+  .logo { display: flex; align-items: center; gap: 12px; color: var(--text); font-size: 20px; font-weight: 500; }
+  .logo span {
+    display: grid; place-items: center; width: 28px; height: 28px;
+    border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 14px;
+  }
+  .login { margin-left: auto; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 880px);
+    align-items: center;
+    gap: 48px;
+    padding-bottom: 48px;
+  }
+  h1 { font-size: 56px; line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+  .lead { margin: 24px 0 32px; max-width: 36ch; color: var(--text-2); font-size: 18px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  .btn {
+    padding: 12px 20px; border-radius: 10px; background: var(--accent);
+    color: var(--on-accent); font-weight: 500; transition: background-color .15s ease-out;
+  }
+  .btn:hover { background: #f7c25a; }
+  .quiet { padding: 12px 0; color: var(--text-2); transition: color .15s ease-out; }
+  .quiet:hover { color: var(--text); }
+
+  .visual { display: grid; grid-template-columns: minmax(0, 1fr) 240px; align-items: end; gap: 20px; }
+  .web, .phone { background: var(--surface); border: 1px solid var(--line); }
+  .web { padding: 24px; border-radius: 20px; }
+  .small { color: var(--text-2); font-size: 14px; }
+  .muted { color: var(--muted); }
+  .today-row { display: flex; justify-content: space-between; align-items: end; margin: 16px 0 24px; }
+  .amount { font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -.03em; }
+  .left { text-align: right; }
+  .left strong { display: block; color: var(--text); font-size: 20px; font-weight: 500; }
+
+  .week, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .week { margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+  .week li { padding-left: 8px; }
+  .days li {
+    display: flex; flex-direction: column; justify-content: space-between;
+    height: 60px; padding: 8px; border-radius: 8px;
+    border: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.2;
+  }
+  .days b { font-size: 15px; font-weight: 500; }
+  .days .past { background: var(--surface-2); border-color: transparent; }
+  .days .past b { color: var(--text); }
+  .days .now { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+
+  .plan-head { display: flex; justify-content: space-between; margin: 24px 0 12px; }
+  .bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 12px; font-size: 13px; color: var(--text-2); }
+  .legend b { display: block; color: var(--text); font-size: 15px; font-weight: 500; }
+  .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px; }
+  .c1 { background: var(--accent); } .c2 { background: #c9c5bc; } .c3 { background: #97938a; }
+  .c4 { background: #6d6a63; } .c5 { background: #4b4944; }
+
+  .phone { padding: 24px 16px 16px; border-radius: 32px; background: var(--surface-2); }
+  .phone .amount { margin: 4px 0 8px; font-size: 56px; }
+  .phone h2 { margin: 24px 0 4px; font-size: 14px; }
+  .rows li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .rows li:last-child { border: 0; }
+  .rows .total { color: var(--accent); font-weight: 500; }
+  .phone .btn { display: block; margin-top: 12px; text-align: center; font-size: 15px; border-radius: 16px; }
+
+  @media (max-width: 1240px) {
+    nav, main { padding-left: 32px; padding-right: 32px; }
+    main { grid-template-columns: minmax(0, 1fr); padding-top: 32px; }
+  }
+  @media (max-width: 720px) {
+    nav, main { padding-left: 20px; padding-right: 20px; }
+    nav { height: 64px; }
+    .how, .web { display: none; }
+    h1 { font-size: 40px; }
+    .lead { margin: 16px 0 24px; font-size: 16px; }
+    main { gap: 32px; }
+    .visual { grid-template-columns: minmax(0, 320px); justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="logo" href="#"><span aria-hidden="true">14</span>Daily</a>
+  <a class="how" href="#">How it works</a>
+  <a class="login" href="#">Log in</a>
+</nav>
+
+<main>
+  <section>
+    <h1>Know what you can spend today</h1>
+    <p class="lead">Cover bills, debt and savings first. Daily splits the amount left across the days in your month.</p>
+    <div class="actions">
+      <a class="btn" href="#">Plan this month</a>
+      <a class="quiet" href="#">See how it works</a>
+    </div>
+  </section>
+
+  <div class="visual">
+    <section class="web" aria-label="Web app preview">
+      <h2>November 2026</h2>
+      <div class="today-row">
+        <div>
+          <p class="small">You can spend today</p>
+          <p class="amount">$145</p>
+        </div>
+        <p class="left small"><strong>$2,465 left</strong>17 days, counting today</p>
+      </div>
+
+      <!-- 1 November 2026 is a Sunday, so the grid needs no offset -->
+      <ul class="week" aria-hidden="true"><li>Sun<li>Mon<li>Tue<li>Wed<li>Thu<li>Fri<li>Sat</ul>
+      <ol class="days" id="days"></ol>
+
+      <div class="plan-head small"><span>$32,000 income</span><span>$4,270 left ÷ 30 days = $142 a day</span></div>
+      <div class="bar" aria-hidden="true">
+        <span class="c2" style="flex:7350"></span><span class="c3" style="flex:4130"></span><span class="c4" style="flex:5050"></span><span class="c5" style="flex:11200"></span><span class="c1" style="flex:4270"></span>
+      </div>
+      <ul class="legend">
+        <li><i class="c2"></i>Bills<b>$7,350</b></li>
+        <li><i class="c3"></i>Expenses<b>$4,130</b></li>
+        <li><i class="c4"></i>Debt<b>$5,050</b></li>
+        <li><i class="c5"></i>Savings<b>$11,200</b></li>
+        <li><i class="c1"></i>Amount left<b>$4,270</b></li>
+      </ul>
+    </section>
+
+    <section class="phone" aria-label="Phone app preview">
+      <p class="small">Saturday, 14 November</p>
+      <p class="amount">$145</p>
+      <p class="small">to spend today</p>
+      <h2>Yesterday, $161</h2>
+      <ul class="rows">
+        <li><span>Dinner with friends</span><span>$96</span></li>
+        <li><span>Taxi</span><span>$65</span></li>
+      </ul>
+      <h2>This month's plan</h2>
+      <ul class="rows">
+        <li><span>Income</span><span>$32,000</span></li>
+        <li><span>Bills</span><span>−$7,350</span></li>
+        <li><span>Expenses</span><span>−$4,130</span></li>
+        <li><span>Debt</span><span>−$5,050</span></li>
+        <li><span>Savings</span><span>−$11,200</span></li>
+        <li class="total"><span>Amount left</span><span>$4,270</span></li>
+      </ul>
+      <span class="btn">Add expense</span>
+    </section>
+  </div>
+</main>
+
+<script>
+  const spent = [120, 165, 98, 142, 210, 87, 154, 133, 176, 92, 148, 119, 161];
+  const amountLeft = 32000 - 7350 - 4130 - 5050 - 11200;
+  const monthDays = new Date(2026, 11, 0).getDate(); // day 0 of December = last day of November
+  const left = amountLeft - spent.reduce((a, b) => a + b, 0);
+  const perDay = left / (monthDays - spent.length);
+  console.assert(amountLeft === 4270 && monthDays === 30 && left === 2465 && perDay === 145, "sample numbers do not match the page");
+
+  for (let day = 1; day <= monthDays; day++) {
+    const past = day <= spent.length, now = day === spent.length + 1;
+    const li = document.createElement("li");
+    li.className = past ? "past" : now ? "now" : "";
+    li.setAttribute("aria-label", `${day} November, $${past ? spent[day - 1] + " spent" : perDay + " to spend"}`);
+    if (now) li.setAttribute("aria-current", "date");
+    li.innerHTML = `<span>${now ? "Today" : day}</span><b>$${past ? spent[day - 1] : perDay}</b>`;
+    document.getElementById("days").append(li);
+  }
+</script>
+</body>
+</html>

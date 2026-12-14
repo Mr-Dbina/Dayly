@@ -1,0 +1,5 @@
+.pgdata/
+.playwright-mcp/
+.env
+target/
+node_modules/

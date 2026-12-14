@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --prefix app",
+  "buildCommand": "cd app && EXPO_PUBLIC_API_URL= npx expo export --platform web",
+  "outputDirectory": "app/dist",
+  "regions": ["sin1"],
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]
+}
