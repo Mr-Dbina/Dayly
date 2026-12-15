@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, addMonths, caretBefore, dueDate, dueIn, dueText, formatPeso, formatPesoCell, groupDigits, ordinal, parseMoney, plain, weekday } from './format.ts';
+import { addDays, addMonths, caretBefore, dayText, dueDate, dueIn, dueText, formatPeso, formatPesoCell, groupDigits, ordinal, parseMoney, plain, weekday } from './format.ts';
 
 test('parseMoney reads what people type', () => {
   for (const [text, cents] of [['32,000', 3200000], ['₱1,234.5', 123450], ['0.29', 29], ['.5', 50], ['12.', 1200], ['0', 0]] as const)
     assert.equal(parseMoney(text), cents, text);
   for (const text of ['', '.', 'abc', '-5', '1.234', '1e5', '1.2.3']) assert.equal(parseMoney(text), null, text);
+});
+
+test('dayText keeps only days 1 to 31', () => {
+  for (const [typed, text] of [['', ''], ['1', '1'], ['31', '31'], [' 7 ', '7']] as const) assert.equal(dayText(typed), text, typed);
+  for (const typed of ['32', '0', '05', '4a', '-1', '1.5']) assert.equal(dayText(typed), null, typed);
 });
 
 test('formatPeso and plain format cents', () => {

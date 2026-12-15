@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
-import { caretBefore, groupDigits } from './format';
+import { caretBefore, dayText, groupDigits, ordinal } from './format';
 import { colors, ui } from './theme';
 
 /** Runs a change on the server, then reloads and shows `done`. Resolves to false when it failed. */
@@ -136,6 +136,37 @@ export function AmountField({ onChangeText, ...props }: FieldProps) {
         if (next !== null) onChangeText(next);
       }}
     />
+  );
+}
+
+/** A box for a day of the month, 1 to 31. Empty means no day. Anything else is not let in. */
+export function DayField({ label, hint, value, onPick }: {
+  label: string; hint: string; value: number | null; onPick: (day: number | null) => void;
+}) {
+  const [text, setText] = useState(value === null ? '' : String(value));
+  return (
+    <View style={{ gap: 6 }}>
+      <Field
+        label={label}
+        hint={hint}
+        placeholder="Example: 15"
+        inputMode="numeric"
+        maxLength={2}
+        style={{ maxWidth: 160 }} // two digits; a full-width box looks like it wants more
+        value={text}
+        onChangeText={(typed) => {
+          const next = dayText(typed);
+          if (next === null) return;
+          setText(next);
+          onPick(next === '' ? null : Number(next));
+        }}
+      />
+      {value !== null && (
+        <Text style={ui.small}>
+          Due on the {ordinal(value)} of each month.{value > 28 && ' In shorter months, the last day.'}
+        </Text>
+      )}
+    </View>
   );
 }
 

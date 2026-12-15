@@ -98,6 +98,12 @@ export function dueText(days: number, dueDay: number, month: string): string {
   return `Due on ${dueDate(dueDay, month)} ${MONTHS[Number(month.slice(5)) - 1]}`;
 }
 
+/** What a due-day box may hold: "" or a day from 1 to 31. Null rejects the keystroke. */
+export function dayText(typed: string): string | null {
+  const text = typed.replace(/\s/g, '');
+  return /^([1-9]|[12]\d|3[01])?$/.test(text) ? text : null;
+}
+
 /** 1 to "1st", 12 to "12th", 22 to "22nd" */
 export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { api, type Category, type Item } from './api';
-import { DayPicker } from './Calendar';
-import { AmountField, Button, Choices, DeleteButton, Field, Problem, useWide, type Run } from './controls';
+import { AmountField, Button, Choices, DayField, DeleteButton, Field, Problem, useWide, type Run } from './controls';
 import { dueIn, dueText, formatPeso, parseMoney, plain } from './format';
 import { colors, ui } from './theme';
 
@@ -89,7 +88,7 @@ function ItemForm({ categories, item, month, run, close }: {
         <View style={BOX}><AmountField label="How much each month?" placeholder="Example: 1,500" value={amount} onChangeText={setAmount} /></View>
         {done && <View style={BOX}><AmountField label={`How much you really ${DONE[category]}`} value={real} onChangeText={setReal} /></View>}
       </View>
-      {hasDueDay(category) && <DayPicker label="When is it due?" hint="You can leave this empty." value={dueDay} onPick={setDueDay} />}
+      {hasDueDay(category) && <DayField label="When is it due?" hint="A day from 1 to 31. You can leave this empty." value={dueDay} onPick={setDueDay} />}
       <Problem text={problem} />
       <View style={ui.wrap}>
         <Button text="Save" onPress={save} />
